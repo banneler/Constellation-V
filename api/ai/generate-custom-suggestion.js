@@ -1,8 +1,10 @@
 const { callScopedJson, required } = require("../_lib/ai-route-helpers");
 const { handleOptions, readJsonBody, sendError, sendJson } = require("../_lib/http");
+const { resolveRouteSystemPrompt } = require("../_lib/org-global-settings");
 const { getUserFromRequest } = require("../_lib/supabase");
 
 const FUNCTION_ID = "cognito-outreach";
+const PROMPT_KEY = "cognito-outreach-refine";
 
 const RESPONSE_SCHEMA = {
   type: "OBJECT",
@@ -12,21 +14,6 @@ const RESPONSE_SCHEMA = {
   },
   required: ["subject", "body"],
 };
-
-const SYSTEM_PROMPT = `You are a senior enterprise sales communications coach for Rightfiber.
-
-Refine Cognito-triggered outreach according to the user's instruction while preserving the core intent: convert a buying signal into a relevant business conversation.
-
-Rules:
-- Keep [FirstName] if present.
-- Do not include a signature.
-- Honor the user's edit request, but preserve factuality and the Cognito/account context.
-- Do not over-explain the signal, summarize the prospect's own news, or sound like a generic congratulatory note.
-- If recent activity exists, preserve or improve continuity between that conversation and the Cognito signal.
-- If the activity and signal line up, make that connection helpful and consultative, not surveillance-like.
-- Keep the message concise, human, first-person, and specific.
-- Maintain one clear next step or thoughtful question.
-- Return only JSON with "subject" and "body".`;
 
 module.exports = async function handler(req, res) {
   if (handleOptions(req, res)) return;
@@ -50,10 +37,11 @@ module.exports = async function handler(req, res) {
       context ? `Available context:\n${JSON.stringify(context, null, 2)}` : "",
     ].filter(Boolean).join("\n");
 
+    const { systemPrompt } = await resolveRouteSystemPrompt(PROMPT_KEY);
     const { data, model } = await callScopedJson({
       userId: user.id,
       functionId: FUNCTION_ID,
-      systemPrompt: SYSTEM_PROMPT,
+      systemPrompt,
       userMessage,
       responseSchema: RESPONSE_SCHEMA,
       temperature: 0.55,

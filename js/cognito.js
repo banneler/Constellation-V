@@ -28,6 +28,8 @@ import {
     renderAIFeedback
 } from './ai-memory.js';
 import { sendEmail } from './integrations.js';
+import { loadOrgGlobalSettings } from './org-global-settings.js';
+import { buildCognitoBasePrompt } from './org-global-settings-core.mjs';
 
 document.addEventListener("DOMContentLoaded", async () => {
     injectGlobalNavigation();
@@ -55,16 +57,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         filterAccountId: ''
     };
 
-    const ORIGINAL_PROMPT_BASE_TEXT = `
-        You are an expert telecommunications sales executive working for Great Plains Communications. 
-        Based on what you know about the products and services your company offers, Write a concise, 
-        professional outreach email based on this intelligence. Let's leave out bracketed sections 
-        that require user input or selection in your final response. Read through your response twice 
-        and modify before providing your final suggested text. Finally, we want to be careful to not sound 
-        robotic or AI generated. You got this! Oh, and the code that receives this is looking for [FirstName] 
-        to lookup the associated contacts name and do not include anything past the valediction. 
-        My email client populates my signature.
-    `.trim();
+    let originalPromptBaseText = buildCognitoBasePrompt(null);
 
     // --- DOM SELECTORS ---
     const viewModeToggleBtn = document.getElementById('view-mode-toggle-btn');
@@ -466,7 +459,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             const customOutreachCopy = await generateCustomOutreachCopy(
                 state.selectedAlert, account, relevantContacts, customPrompt,
                 state.initialSuggestionSubject, state.initialSuggestionBody,
-                ORIGINAL_PROMPT_BASE_TEXT
+                originalPromptBaseText
             );
     
             generateCustomBtn.disabled = false;
@@ -487,7 +480,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                         userInstruction: customPrompt,
                         alertData: state.selectedAlert,
                         accountData: account,
-                        originalBasePrompt: ORIGINAL_PROMPT_BASE_TEXT
+                        originalBasePrompt: originalPromptBaseText
                     }),
                     response: formatOutreachResponse(customOutreachCopy),
                     functionId: AI_FUNCTION_IDS.COGNITO_OUTREACH
@@ -901,6 +894,11 @@ async function generateCustomOutreachCopy(alert, account, contacts, customPrompt
 async function initializePage() {
     await loadSVGs();
     const appState = await initializeAppState(supabase);
+    try {
+        originalPromptBaseText = buildCognitoBasePrompt(await loadOrgGlobalSettings(supabase));
+    } catch (settingsError) {
+        console.warn('Cognito prompt settings unavailable:', settingsError);
+    }
     if (!appState.currentUser) {
         hideGlobalLoader();
         return;

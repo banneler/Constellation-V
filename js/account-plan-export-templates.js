@@ -18,12 +18,10 @@ import {
 import { formatContactLabel, resolveContactById } from './account-plan-contacts.js';
 import { formatPlanHorizonRichHtml } from './account-plan-rich-text.js';
 import {
-    GPC_BRAND,
-    GPC_LOGO_NAVY,
-    GPC_LOGO_WHITE,
-    GPC_LOGO_NATURAL_WIDTH,
-    GPC_LOGO_NATURAL_HEIGHT,
-    formatGpcFooterDate,
+    brandLogoMarkup,
+    exportBrandFooterName,
+    formatExportFooterDate,
+    getActiveExportBrand,
 } from './account-plan-export-brand.js';
 
 export const PLAN_SUMMARY_DOCUMENT_TITLE = 'Strategic Account Plan Summary';
@@ -481,7 +479,7 @@ function createExecSlideElement(slideKey, kicker, accountName, pageInfo, titleMo
         : '';
 
     slide.innerHTML = `
-        <img class="ap-exec-slide-logo" src="${GPC_LOGO_NAVY}" alt="Great Plains Communications" crossorigin="anonymous" />
+        ${brandLogoMarkup('navy', 'ap-exec-slide-logo')}
         <header class="ap-exec-slide-header">
             <p class="ap-exec-slide-kicker">${escapeHtml(kicker)}</p>
             ${titleHtml}
@@ -490,8 +488,8 @@ function createExecSlideElement(slideKey, kicker, accountName, pageInfo, titleMo
         </header>
         <div class="ap-exec-slide-body"></div>
         <footer class="ap-exec-slide-footer">
-            <span class="ap-exec-slide-footer-left">${pageInfo.pageNumber} / ${escapeHtml(GPC_BRAND.companyName)}</span>
-            <span class="ap-exec-slide-footer-right">${escapeHtml(formatGpcFooterDate(new Date()))}</span>
+            <span class="ap-exec-slide-footer-left">${pageInfo.pageNumber} / ${escapeHtml(exportBrandFooterName())}</span>
+            <span class="ap-exec-slide-footer-right">${escapeHtml(formatExportFooterDate(new Date()))}</span>
         </footer>`;
 
     return slide;
@@ -2440,33 +2438,33 @@ function buildDossierSectionUnits(section, sections, contacts = [], account = nu
 }
 
 /**
- * GPC title-slide cover for the dossier PDF.
+ * Brand title-slide cover for the dossier PDF.
  * @param {{ accountName: string, dateLabel: string }} meta
  * @returns {HTMLElement}
  */
-export function buildGpcCoverPage(meta) {
+export function buildBrandCoverPage(meta) {
     const page = document.createElement('div');
-    page.className = 'ap-export-gpc-cover';
+    page.className = 'ap-export-brand-cover';
     page.style.width = `${DOSSIER_WIDTH_PX}px`;
     page.style.height = `${DOSSIER_HEIGHT_PX}px`;
     page.innerHTML = `
-        <div class="ap-export-gpc-cover-bg" aria-hidden="true">
-            <div class="ap-export-gpc-cover-art"></div>
+        <div class="ap-export-brand-cover-bg" aria-hidden="true">
+            <div class="ap-export-brand-cover-art"></div>
         </div>
-        <div class="ap-export-gpc-cover-corner" aria-hidden="true"></div>
-        <img class="ap-export-gpc-logo ap-export-gpc-logo--cover" src="${GPC_LOGO_WHITE}" alt="Great Plains Communications" crossorigin="anonymous" />
-        <div class="ap-export-gpc-cover-body">
-            <span class="ap-export-gpc-cover-accent-bar" aria-hidden="true"></span>
-            <h1 class="ap-export-gpc-cover-title">${escapeHtml(meta.accountName)}</h1>
-            <p class="ap-export-gpc-cover-subtitle">${escapeHtml(DOSSIER_RUNNING_DOC_LABEL.toUpperCase())}</p>
-            <p class="ap-export-gpc-cover-date">${escapeHtml(meta.dateLabel)}</p>
+        <div class="ap-export-brand-cover-corner" aria-hidden="true"></div>
+        ${brandLogoMarkup('white', 'ap-export-brand-logo ap-export-brand-logo--cover')}
+        <div class="ap-export-brand-cover-body">
+            <span class="ap-export-brand-cover-accent-bar" aria-hidden="true"></span>
+            <h1 class="ap-export-brand-cover-title">${escapeHtml(meta.accountName)}</h1>
+            <p class="ap-export-brand-cover-subtitle">${escapeHtml(DOSSIER_RUNNING_DOC_LABEL.toUpperCase())}</p>
+            <p class="ap-export-brand-cover-date">${escapeHtml(meta.dateLabel)}</p>
         </div>
-        <p class="ap-export-gpc-cover-footer">${escapeHtml(GPC_BRAND.companyName.toUpperCase())}</p>`;
+        <p class="ap-export-brand-cover-footer">${escapeHtml(exportBrandFooterName().toUpperCase())}</p>`;
     return page;
 }
 
 /**
- * GPC content slide for dossier interior pages.
+ * Brand content slide for dossier interior pages.
  * @param {HTMLElement[]} blocks
  * @param {{ accountName: string, dateLabel: string }} meta
  * @param {{ pageNumber: number, totalPages: number }} pageInfo
@@ -2474,7 +2472,7 @@ export function buildGpcCoverPage(meta) {
  */
 export function buildDossierContentPage(blocks, meta, pageInfo) {
     const pageTitle = getContentPageTitle(blocks);
-    const footerDate = formatGpcFooterDate(new Date());
+    const footerDate = formatExportFooterDate(new Date());
 
     const page = document.createElement('div');
     page.className = 'ap-export-dossier-page ap-export-dossier-page--content';
@@ -2486,19 +2484,19 @@ export function buildDossierContentPage(blocks, meta, pageInfo) {
     // (<Account> | Strategic Dossier | <Section>) reads like a tasteful
     // newspaper running head and the logo anchors the right edge.
     const header = document.createElement('div');
-    header.className = 'ap-export-gpc-page-header';
+    header.className = 'ap-export-brand-page-header';
     header.innerHTML = `
-        <div class="ap-export-gpc-header-row">
-            <div class="ap-export-gpc-running" role="presentation">
-                <span class="ap-export-gpc-running-account">${escapeHtml(meta.accountName)}</span>
-                <span class="ap-export-gpc-running-sep" aria-hidden="true"></span>
-                <span class="ap-export-gpc-running-doc">${escapeHtml(DOSSIER_RUNNING_DOC_LABEL)}</span>
-                <span class="ap-export-gpc-running-sep" aria-hidden="true"></span>
-                <span class="ap-export-gpc-running-section">${escapeHtml(pageTitle)}</span>
+        <div class="ap-export-brand-header-row">
+            <div class="ap-export-brand-running" role="presentation">
+                <span class="ap-export-brand-running-account">${escapeHtml(meta.accountName)}</span>
+                <span class="ap-export-brand-running-sep" aria-hidden="true"></span>
+                <span class="ap-export-brand-running-doc">${escapeHtml(DOSSIER_RUNNING_DOC_LABEL)}</span>
+                <span class="ap-export-brand-running-sep" aria-hidden="true"></span>
+                <span class="ap-export-brand-running-section">${escapeHtml(pageTitle)}</span>
             </div>
-            <img class="ap-export-gpc-logo ap-export-gpc-logo--content" src="${GPC_LOGO_NAVY}" alt="" crossorigin="anonymous" />
+            ${brandLogoMarkup('navy', 'ap-export-brand-logo ap-export-brand-logo--content')}
         </div>
-        <div class="ap-export-gpc-page-rule"></div>`;
+        <div class="ap-export-brand-page-rule"></div>`;
     page.appendChild(header);
 
     const content = document.createElement('div');
@@ -2509,11 +2507,11 @@ export function buildDossierContentPage(blocks, meta, pageInfo) {
     page.appendChild(content);
 
     const footer = document.createElement('div');
-    footer.className = 'ap-export-gpc-page-footer';
+    footer.className = 'ap-export-brand-page-footer';
     footer.innerHTML = `
-        <div class="ap-export-gpc-footer-accent" aria-hidden="true"></div>
-        <span class="ap-export-gpc-footer-left">${pageInfo.pageNumber} / ${escapeHtml(GPC_BRAND.companyName)}</span>
-        <span class="ap-export-gpc-footer-right">${escapeHtml(footerDate)}</span>`;
+        <div class="ap-export-brand-footer-accent" aria-hidden="true"></div>
+        <span class="ap-export-brand-footer-left">${pageInfo.pageNumber} / ${escapeHtml(exportBrandFooterName())}</span>
+        <span class="ap-export-brand-footer-right">${escapeHtml(footerDate)}</span>`;
     page.appendChild(footer);
 
     return page;
@@ -2905,41 +2903,41 @@ export function ensureExportTemplateStyles() {
     const style = document.createElement('style');
     style.id = 'account-plan-export-styles';
     style.textContent = `
-        /* --- GPC cover (title slide) --- */
-        .ap-export-gpc-cover {
+        /* --- Brand cover (title slide) --- */
+        .ap-export-brand-cover {
             box-sizing: border-box;
             position: relative;
             overflow: hidden;
-            background: ${GPC_BRAND.navyDark};
-            color: ${GPC_BRAND.white};
-            font-family: ${GPC_BRAND.fontHeading};
+            background: ${getActiveExportBrand().navyDark};
+            color: ${getActiveExportBrand().white};
+            font-family: ${getActiveExportBrand().fontHeading};
         }
-        .ap-export-gpc-cover-bg {
+        .ap-export-brand-cover-bg {
             position: absolute;
             inset: 0;
             pointer-events: none;
         }
-        .ap-export-gpc-cover-art {
+        .ap-export-brand-cover-art {
             position: absolute;
             right: 0;
             top: 0;
             width: 48%;
             height: 100%;
             background:
-                linear-gradient(155deg, ${GPC_BRAND.navyDeep} 0%, ${GPC_BRAND.navyDeep} 38%, transparent 38%),
-                linear-gradient(140deg, transparent 20%, ${GPC_BRAND.teal} 20%, ${GPC_BRAND.teal} 62%, transparent 62%),
-                linear-gradient(125deg, transparent 48%, ${GPC_BRAND.lime} 48%, ${GPC_BRAND.lime} 100%);
+                linear-gradient(155deg, ${getActiveExportBrand().navyDeep} 0%, ${getActiveExportBrand().navyDeep} 38%, transparent 38%),
+                linear-gradient(140deg, transparent 20%, ${getActiveExportBrand().teal} 20%, ${getActiveExportBrand().teal} 62%, transparent 62%),
+                linear-gradient(125deg, transparent 48%, ${getActiveExportBrand().lime} 48%, ${getActiveExportBrand().lime} 100%);
         }
-        .ap-export-gpc-logo--cover {
+        .ap-export-brand-logo--cover {
             position: absolute;
             top: 36px;
             right: 40px;
             width: 168px;
             height: auto;
-            aspect-ratio: ${GPC_LOGO_NATURAL_WIDTH} / ${GPC_LOGO_NATURAL_HEIGHT};
+            aspect-ratio: ${getActiveExportBrand().logoNaturalWidth} / ${getActiveExportBrand().logoNaturalHeight};
             object-fit: contain;
         }
-        .ap-export-gpc-cover-body {
+        .ap-export-brand-cover-body {
             position: absolute;
             left: 56px;
             right: 50%;
@@ -2949,7 +2947,7 @@ export function ensureExportTemplateStyles() {
             flex-direction: column;
             align-items: flex-start;
         }
-        .ap-export-gpc-cover-corner {
+        .ap-export-brand-cover-corner {
             position: absolute;
             left: 40px;
             top: 36px;
@@ -2960,38 +2958,38 @@ export function ensureExportTemplateStyles() {
             box-sizing: border-box;
             pointer-events: none;
         }
-        .ap-export-gpc-cover-accent-bar {
+        .ap-export-brand-cover-accent-bar {
             display: block;
             width: 113px;
             height: 9px;
-            background: ${GPC_BRAND.teal};
+            background: ${getActiveExportBrand().teal};
             margin: 0 0 14px;
             flex-shrink: 0;
         }
-        .ap-export-gpc-cover-title {
+        .ap-export-brand-cover-title {
             margin: 0;
             font-size: 44px;
             line-height: 1.15;
             font-weight: 700;
-            font-family: ${GPC_BRAND.fontHeading};
+            font-family: ${getActiveExportBrand().fontHeading};
         }
-        .ap-export-gpc-cover-subtitle {
+        .ap-export-brand-cover-subtitle {
             margin: 14px 0 0;
             font-size: 14px;
             line-height: 1.25;
             font-weight: 700;
             letter-spacing: 0.18em;
             text-transform: uppercase;
-            color: ${GPC_BRAND.lime};
-            font-family: ${GPC_BRAND.fontHeading};
+            color: ${getActiveExportBrand().lime};
+            font-family: ${getActiveExportBrand().fontHeading};
         }
-        .ap-export-gpc-cover-date {
+        .ap-export-brand-cover-date {
             margin: 8px 0 0;
             font-size: 11px;
             color: #CBD5E1;
-            font-family: ${GPC_BRAND.fontBody};
+            font-family: ${getActiveExportBrand().fontBody};
         }
-        .ap-export-gpc-cover-footer {
+        .ap-export-brand-cover-footer {
             position: absolute;
             left: 56px;
             bottom: 42px;
@@ -3001,51 +2999,51 @@ export function ensureExportTemplateStyles() {
             letter-spacing: 0.22em;
             text-transform: uppercase;
             color: #CBD5E1;
-            font-family: ${GPC_BRAND.fontHeading};
+            font-family: ${getActiveExportBrand().fontHeading};
         }
 
-        /* --- GPC dossier content pages --- */
+        /* --- Brand dossier content pages --- */
         .ap-export-dossier-page {
             width: ${DOSSIER_WIDTH_PX}px;
             height: ${DOSSIER_HEIGHT_PX}px;
             box-sizing: border-box;
-            background: ${GPC_BRAND.white};
-            color: ${GPC_BRAND.textDark};
-            font-family: ${GPC_BRAND.fontBody};
+            background: ${getActiveExportBrand().white};
+            color: ${getActiveExportBrand().textDark};
+            font-family: ${getActiveExportBrand().fontBody};
             position: relative;
             overflow: hidden;
         }
         /* --- Unified running header (identical on every interior page) --- */
-        .ap-export-gpc-page-header {
+        .ap-export-brand-page-header {
             position: absolute;
             left: 48px;
             right: 48px;
             top: 38px;
         }
-        .ap-export-gpc-header-row {
+        .ap-export-brand-header-row {
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 16px;
             min-height: 28px;
         }
-        .ap-export-gpc-logo--content {
+        .ap-export-brand-logo--content {
             display: block;
             width: 96px;
             height: auto;
-            aspect-ratio: ${GPC_LOGO_NATURAL_WIDTH} / ${GPC_LOGO_NATURAL_HEIGHT};
+            aspect-ratio: ${getActiveExportBrand().logoNaturalWidth} / ${getActiveExportBrand().logoNaturalHeight};
             object-fit: contain;
             flex-shrink: 0;
             transform: translateY(-7px);
         }
-        .ap-export-gpc-running {
+        .ap-export-brand-running {
             display: flex;
             align-items: center;
             gap: 12px;
             padding-right: 0;
             flex: 1 1 auto;
             min-width: 0;
-            font-family: ${GPC_BRAND.fontHeading};
+            font-family: ${getActiveExportBrand().fontHeading};
             font-size: 10.5px;
             line-height: 1.2;
             font-weight: 700;
@@ -3054,18 +3052,18 @@ export function ensureExportTemplateStyles() {
             color: #0f172a;
             min-height: 24px;
         }
-        .ap-export-gpc-running-account {
+        .ap-export-brand-running-account {
             color: #0f172a;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
             max-width: 38%;
         }
-        .ap-export-gpc-running-doc {
-            color: ${GPC_BRAND.teal};
+        .ap-export-brand-running-doc {
+            color: ${getActiveExportBrand().teal};
             white-space: nowrap;
         }
-        .ap-export-gpc-running-section {
+        .ap-export-brand-running-section {
             color: #475569;
             font-weight: 600;
             letter-spacing: 0.12em;
@@ -3075,24 +3073,24 @@ export function ensureExportTemplateStyles() {
             flex: 1 1 auto;
             min-width: 0;
         }
-        .ap-export-gpc-running-sep {
+        .ap-export-brand-running-sep {
             display: inline-block;
             width: 1px;
             height: 12px;
             background: #cbd5e1;
             flex-shrink: 0;
         }
-        .ap-export-gpc-page-rule {
+        .ap-export-brand-page-rule {
             margin-top: 12px;
             height: 2px;
             background: linear-gradient(
                 to right,
-                ${GPC_BRAND.navyDeep} 0%,
-                ${GPC_BRAND.navyDeep} 28%,
-                ${GPC_BRAND.teal} 28%,
-                ${GPC_BRAND.teal} 60%,
-                ${GPC_BRAND.lime} 60%,
-                ${GPC_BRAND.lime} 100%
+                ${getActiveExportBrand().navyDeep} 0%,
+                ${getActiveExportBrand().navyDeep} 28%,
+                ${getActiveExportBrand().teal} 28%,
+                ${getActiveExportBrand().teal} 60%,
+                ${getActiveExportBrand().lime} 60%,
+                ${getActiveExportBrand().lime} 100%
             );
         }
         .ap-export-dossier-content {
@@ -3113,38 +3111,38 @@ export function ensureExportTemplateStyles() {
              * capture while keeping scrollHeight accurate.
              */
         }
-        .ap-export-gpc-page-footer,
+        .ap-export-brand-page-footer,
         .ap-export-exec-gpc-footer {
             position: absolute;
             left: 0;
             right: 0;
             bottom: 0;
             height: 42px;
-            background: ${GPC_BRAND.navyDark};
-            color: ${GPC_BRAND.white};
+            background: ${getActiveExportBrand().navyDark};
+            color: ${getActiveExportBrand().white};
             display: flex;
             align-items: center;
             justify-content: space-between;
             padding: 0 48px;
-            font-family: ${GPC_BRAND.fontHeading};
+            font-family: ${getActiveExportBrand().fontHeading};
             font-size: 11px;
             overflow: hidden;
         }
-        .ap-export-gpc-footer-left,
-        .ap-export-gpc-footer-right {
+        .ap-export-brand-footer-left,
+        .ap-export-brand-footer-right {
             position: relative;
             z-index: 2;
         }
-        .ap-export-gpc-footer-accent {
+        .ap-export-brand-footer-accent {
             position: absolute;
             right: 0;
             bottom: 0;
             width: 120px;
             height: 42px;
             background:
-                linear-gradient(135deg, transparent 35%, ${GPC_BRAND.teal} 35%, ${GPC_BRAND.teal} 68%, ${GPC_BRAND.lime} 68%);
+                linear-gradient(135deg, transparent 35%, ${getActiveExportBrand().teal} 35%, ${getActiveExportBrand().teal} 68%, ${getActiveExportBrand().lime} 68%);
         }
-        .ap-export-gpc-footer-accent--exec {
+        .ap-export-brand-footer-accent--exec {
             width: 160px;
             height: 42px;
         }
@@ -3160,7 +3158,7 @@ export function ensureExportTemplateStyles() {
         }
         .ap-export-dossier-section-title {
             margin: 0 0 14px;
-            font-family: ${GPC_BRAND.fontHeading};
+            font-family: ${getActiveExportBrand().fontHeading};
             font-size: 11px;
             line-height: 1.25;
             color: #0f172a;
@@ -3190,7 +3188,7 @@ export function ensureExportTemplateStyles() {
         }
         .ap-export-dossier-body--editorial {
             color: #1e293b;
-            font-family: ${GPC_BRAND.fontBody};
+            font-family: ${getActiveExportBrand().fontBody};
         }
         .ap-export-dossier-body--editorial .ap-export-editorial-copy,
         .ap-export-dossier-body--editorial .ap-export-editorial-list {
@@ -3201,7 +3199,7 @@ export function ensureExportTemplateStyles() {
         .ap-export-editorial-kicker,
         .ap-export-dossier-body--editorial h3.ap-export-editorial-kicker {
             margin: 0 0 6px;
-            font-family: ${GPC_BRAND.fontHeading};
+            font-family: ${getActiveExportBrand().fontHeading};
             font-size: 10px;
             line-height: 1.3;
             text-transform: uppercase;
@@ -3377,7 +3375,7 @@ export function ensureExportTemplateStyles() {
             margin: 0 0 8px;
         }
         .ap-export-editorial-pills-label {
-            font-family: ${GPC_BRAND.fontHeading};
+            font-family: ${getActiveExportBrand().fontHeading};
             font-size: 10px;
             font-weight: 700;
             letter-spacing: 0.08em;
@@ -3402,7 +3400,7 @@ export function ensureExportTemplateStyles() {
         }
         .ap-export-battlefield-panel-title {
             margin: 0 0 8px;
-            font-family: ${GPC_BRAND.fontHeading};
+            font-family: ${getActiveExportBrand().fontHeading};
             font-size: 11px;
             font-weight: 700;
             letter-spacing: 0.12em;
@@ -3570,7 +3568,7 @@ export function ensureExportTemplateStyles() {
             flex: 1;
         }
         .ap-export-snapshot-account-name {
-            font-family: ${GPC_BRAND.fontHeading};
+            font-family: ${getActiveExportBrand().fontHeading};
             font-size: 18px;
             line-height: 1.2;
             font-weight: 700;
@@ -3621,7 +3619,7 @@ export function ensureExportTemplateStyles() {
             min-width: 0;
         }
         .ap-export-snapshot-stat-label {
-            font-family: ${GPC_BRAND.fontHeading};
+            font-family: ${getActiveExportBrand().fontHeading};
             font-size: 7.5px;
             font-weight: 700;
             letter-spacing: 0.06em;
@@ -3648,7 +3646,7 @@ export function ensureExportTemplateStyles() {
             min-width: 0;
         }
         .ap-export-snapshot-narrative-label {
-            font-family: ${GPC_BRAND.fontHeading};
+            font-family: ${getActiveExportBrand().fontHeading};
             font-size: 8.5px;
             font-weight: 700;
             letter-spacing: 0.07em;
@@ -3687,7 +3685,7 @@ export function ensureExportTemplateStyles() {
             width: 34%;
             background: #f1f5f9;
             color: #334155;
-            font-family: ${GPC_BRAND.fontHeading};
+            font-family: ${getActiveExportBrand().fontHeading};
             font-size: 11px;
             font-weight: 700;
             letter-spacing: 0.05em;
@@ -3722,7 +3720,7 @@ export function ensureExportTemplateStyles() {
             padding: 9px 14px;
             background: #f1f5f9;
             color: #334155;
-            font-family: ${GPC_BRAND.fontHeading};
+            font-family: ${getActiveExportBrand().fontHeading};
             font-size: 11px;
             font-weight: 700;
             letter-spacing: 0.05em;
@@ -3734,7 +3732,7 @@ export function ensureExportTemplateStyles() {
             flex: 1 1 auto;
             padding: 9px 14px;
             color: #0f172a;
-            font-family: ${GPC_BRAND.fontBody};
+            font-family: ${getActiveExportBrand().fontBody};
             font-size: 13px;
             font-weight: 500;
             line-height: 1.5;
@@ -3766,7 +3764,7 @@ export function ensureExportTemplateStyles() {
             border: 1px solid #cbd5e1;
             border-radius: 4px;
             overflow: hidden;
-            font-family: ${GPC_BRAND.fontBody};
+            font-family: ${getActiveExportBrand().fontBody};
         }
         .ap-export-ws-matrix-cell {
             padding: 7px 8px;
@@ -3791,7 +3789,7 @@ export function ensureExportTemplateStyles() {
             border-bottom: none;
         }
         .ap-export-ws-matrix-cell--header {
-            font-family: ${GPC_BRAND.fontHeading};
+            font-family: ${getActiveExportBrand().fontHeading};
             font-size: 9px;
             font-weight: 700;
             letter-spacing: 0.04em;
@@ -3829,7 +3827,7 @@ export function ensureExportTemplateStyles() {
         }
         .ap-export-influence-contact-name {
             margin: 0 0 2px;
-            font-family: ${GPC_BRAND.fontHeading};
+            font-family: ${getActiveExportBrand().fontHeading};
             font-size: 12px;
             font-weight: 700;
             line-height: 1.25;
@@ -3913,7 +3911,7 @@ export function ensureExportTemplateStyles() {
         }
         .ap-export-target-profile-name {
             margin: 0 0 5px;
-            font-family: ${GPC_BRAND.fontHeading};
+            font-family: ${getActiveExportBrand().fontHeading};
             font-size: 13.5px;
             line-height: 1.2;
             font-weight: 700;
@@ -3980,7 +3978,7 @@ export function ensureExportTemplateStyles() {
         }
         .ap-export-target-profile-group-title {
             margin: 0 0 7px;
-            font-family: ${GPC_BRAND.fontHeading};
+            font-family: ${getActiveExportBrand().fontHeading};
             font-size: 9.5px;
             font-weight: 700;
             letter-spacing: 0.08em;
@@ -4128,7 +4126,7 @@ export function ensureExportTemplateStyles() {
             margin: 0;
         }
         .ap-export-psych-row-label {
-            font-family: ${GPC_BRAND.fontHeading};
+            font-family: ${getActiveExportBrand().fontHeading};
             font-size: 12px;
             font-weight: 700;
             letter-spacing: 0.02em;
@@ -4136,10 +4134,10 @@ export function ensureExportTemplateStyles() {
             text-transform: none;
         }
         .ap-export-psych-row-value {
-            font-family: ${GPC_BRAND.fontHeading};
+            font-family: ${getActiveExportBrand().fontHeading};
             font-size: 12px;
             font-weight: 700;
-            color: ${GPC_BRAND.teal};
+            color: ${getActiveExportBrand().teal};
             letter-spacing: 0.02em;
             white-space: nowrap;
         }
@@ -4155,7 +4153,7 @@ export function ensureExportTemplateStyles() {
             display: flex;
             justify-content: space-between;
             gap: 12px;
-            font-family: ${GPC_BRAND.fontHeading};
+            font-family: ${getActiveExportBrand().fontHeading};
             font-size: 8.5px;
             font-weight: 600;
             letter-spacing: 0.1em;
@@ -4183,7 +4181,7 @@ export function ensureExportTemplateStyles() {
         }
         .ap-export-psych-fill {
             height: 100%;
-            background: ${GPC_BRAND.teal};
+            background: ${getActiveExportBrand().teal};
             border-radius: 0;
         }
         .ap-export-dossier-body--metric .ap-export-panel--momentum-metric {
@@ -4205,7 +4203,7 @@ export function ensureExportTemplateStyles() {
             width: 42px;
             height: 42px;
             border-radius: 999px;
-            background: ${GPC_BRAND.teal};
+            background: ${getActiveExportBrand().teal};
             color: #fff;
             display: inline-flex;
             align-items: center;
@@ -4219,7 +4217,7 @@ export function ensureExportTemplateStyles() {
             font-weight: 700;
             letter-spacing: 0.04em;
             text-transform: uppercase;
-            color: ${GPC_BRAND.navyDeep};
+            color: ${getActiveExportBrand().navyDeep};
         }
         .ap-export-momentum-scale {
             width: 100%;
@@ -4262,8 +4260,8 @@ export function ensureExportTemplateStyles() {
         .ap-export-momentum-scale-dot.is-active {
             width: 12px;
             height: 12px;
-            background: ${GPC_BRAND.teal};
-            border-color: ${GPC_BRAND.teal};
+            background: ${getActiveExportBrand().teal};
+            border-color: ${getActiveExportBrand().teal};
         }
         .ap-export-momentum-scale-endpoints {
             display: flex;
@@ -4286,7 +4284,7 @@ export function ensureExportTemplateStyles() {
             align-items: stretch;
         }
         .ap-export-dossier-body--metric .ap-export-panel {
-            border: 1px solid color-mix(in srgb, ${GPC_BRAND.gray} 90%, transparent);
+            border: 1px solid color-mix(in srgb, ${getActiveExportBrand().gray} 90%, transparent);
             border-radius: 8px;
             overflow: hidden;
             background: #ffffff;
@@ -4295,25 +4293,25 @@ export function ensureExportTemplateStyles() {
             flex-direction: column;
         }
         .ap-export-dossier-body--metric .ap-export-panel--accent {
-            border-color: color-mix(in srgb, ${GPC_BRAND.teal} 45%, ${GPC_BRAND.gray});
-            background: color-mix(in srgb, ${GPC_BRAND.teal} 6%, #ffffff);
+            border-color: color-mix(in srgb, ${getActiveExportBrand().teal} 45%, ${getActiveExportBrand().gray});
+            background: color-mix(in srgb, ${getActiveExportBrand().teal} 6%, #ffffff);
         }
         .ap-export-dossier-body--metric .ap-export-panel--metric {
             padding: 12px 14px;
-            background: color-mix(in srgb, ${GPC_BRAND.navyDeep} 4%, #ffffff);
+            background: color-mix(in srgb, ${getActiveExportBrand().navyDeep} 4%, #ffffff);
         }
         .ap-export-dossier-body--metric .ap-export-panel-header {
             padding: 7px 12px;
-            border-bottom: 1px solid color-mix(in srgb, ${GPC_BRAND.gray} 80%, transparent);
-            background: color-mix(in srgb, ${GPC_BRAND.navyDeep} 4%, #ffffff);
+            border-bottom: 1px solid color-mix(in srgb, ${getActiveExportBrand().gray} 80%, transparent);
+            background: color-mix(in srgb, ${getActiveExportBrand().navyDeep} 4%, #ffffff);
         }
         .ap-export-dossier-body--metric .ap-export-panel-header h3 {
             margin: 0;
-            font-family: ${GPC_BRAND.fontHeading};
+            font-family: ${getActiveExportBrand().fontHeading};
             font-size: 10px;
             letter-spacing: 0.06em;
             text-transform: uppercase;
-            color: ${GPC_BRAND.teal};
+            color: ${getActiveExportBrand().teal};
             font-weight: 700;
         }
         .ap-export-dossier-body--metric .ap-export-panel-body {
@@ -4324,7 +4322,7 @@ export function ensureExportTemplateStyles() {
             margin: 0;
             font-size: 12px;
             line-height: 1.52;
-            color: ${GPC_BRAND.textDark};
+            color: ${getActiveExportBrand().textDark};
             white-space: pre-wrap;
         }
 
@@ -4357,7 +4355,7 @@ export function ensureExportTemplateStyles() {
             background: #f8fafc;
             padding: 36px 40px 44px;
             color: #0f172a;
-            font-family: ${GPC_BRAND.fontBody};
+            font-family: ${getActiveExportBrand().fontBody};
         }
         .ap-exec-slide-logo {
             position: absolute;
@@ -4365,7 +4363,7 @@ export function ensureExportTemplateStyles() {
             right: 36px;
             width: 118px;
             height: auto;
-            aspect-ratio: ${GPC_LOGO_NATURAL_WIDTH} / ${GPC_LOGO_NATURAL_HEIGHT};
+            aspect-ratio: ${getActiveExportBrand().logoNaturalWidth} / ${getActiveExportBrand().logoNaturalHeight};
             object-fit: contain;
             z-index: 3;
         }
@@ -4380,7 +4378,7 @@ export function ensureExportTemplateStyles() {
             letter-spacing: 0.12em;
             text-transform: uppercase;
             color: #2563eb;
-            font-family: ${GPC_BRAND.fontHeading};
+            font-family: ${getActiveExportBrand().fontHeading};
             font-weight: 700;
         }
         .ap-exec-slide-title {
@@ -4388,7 +4386,7 @@ export function ensureExportTemplateStyles() {
             font-size: 28px;
             line-height: 1.12;
             font-weight: 700;
-            font-family: ${GPC_BRAND.fontHeading};
+            font-family: ${getActiveExportBrand().fontHeading};
             color: #0f172a;
         }
         .ap-exec-slide-title-sub {
@@ -4417,7 +4415,7 @@ export function ensureExportTemplateStyles() {
             padding: 0 40px;
             background: #ffffff;
             border-top: 1px solid #e2e8f0;
-            font-family: ${GPC_BRAND.fontHeading};
+            font-family: ${getActiveExportBrand().fontHeading};
             font-size: 11px;
             color: #64748b;
         }
@@ -4473,7 +4471,7 @@ export function ensureExportTemplateStyles() {
             letter-spacing: 0.05em;
             text-transform: uppercase;
             color: #475569;
-            font-family: ${GPC_BRAND.fontHeading};
+            font-family: ${getActiveExportBrand().fontHeading};
             font-weight: 700;
             flex-shrink: 0;
             display: flex;
@@ -4503,7 +4501,7 @@ export function ensureExportTemplateStyles() {
             text-transform: uppercase;
             color: #64748b;
             font-weight: 700;
-            font-family: ${GPC_BRAND.fontHeading};
+            font-family: ${getActiveExportBrand().fontHeading};
         }
         .ap-exec-prose-copy {
             margin: 0;
@@ -4730,7 +4728,7 @@ export function ensureExportTemplateStyles() {
             line-height: 1.28;
             font-weight: 700;
             color: #0f172a;
-            font-family: ${GPC_BRAND.fontHeading};
+            font-family: ${getActiveExportBrand().fontHeading};
             max-width: 92%;
         }
         .ap-exec-slide--highlight .ap-exec-slide-body {
@@ -4937,7 +4935,7 @@ export function ensureExportTemplateStyles() {
             color: #2563eb;
             font-weight: 700;
             margin-bottom: 4px;
-            font-family: ${GPC_BRAND.fontHeading};
+            font-family: ${getActiveExportBrand().fontHeading};
         }
         .ap-exec-plan-horizon-headline {
             margin: 0 0 10px;
@@ -4947,7 +4945,7 @@ export function ensureExportTemplateStyles() {
             color: #0f172a;
             text-transform: none;
             letter-spacing: 0;
-            font-family: ${GPC_BRAND.fontHeading};
+            font-family: ${getActiveExportBrand().fontHeading};
         }
         .ap-exec-highlight-list--compact {
             gap: 7px;

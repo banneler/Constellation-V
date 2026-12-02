@@ -1,21 +1,9 @@
 const { callGemini, withDynamicPrompts } = require("../_lib/gemini");
 const { handleOptions, readJsonBody, sendError, sendJson } = require("../_lib/http");
+const { resolveRouteSystemPrompt } = require("../_lib/org-global-settings");
 const { createPersonalContext, getDynamicPrompts, getUserFromRequest } = require("../_lib/supabase");
 
 const FUNCTION_ID = "agenda-generation";
-
-const BASE_SYSTEM_PROMPT = `You are a Senior Account Executive at Rightfiber, focused on enterprise accounts. Your tone is professionally casual: confident, warm, and direct, not stiff or corporate.
-
-The user will give you an ordered list of agenda items for a customer meeting. Write a single block of text suitable for pasting into a calendar invite body.
-
-Rules:
-- Use the provided agenda item order exactly once.
-- Use account context to make the intro/outro relevant to the meeting's business purpose.
-- If deal, activity, or Strategic Account OS context is present, subtly reflect the reason for the meeting without turning the invite into a briefing.
-- Keep it polished, concise, and easy to paste into a calendar invite.
-- Do not add a subject line, signature, markdown, or meta commentary.
-- Do not over-personalize or include internal-only CRM details.
-- Include a brief friendly intro, the agenda items, and a short closing line.`;
 
 module.exports = async function handler(req, res) {
   if (handleOptions(req, res)) return;
@@ -33,7 +21,10 @@ module.exports = async function handler(req, res) {
       return sendJson(res, 400, { error: 'Missing or empty "items" array in request body.' });
     }
 
-    const dynamicPrompts = await getDynamicPrompts(user.id, FUNCTION_ID);
+    const [{ systemPrompt }, dynamicPrompts] = await Promise.all([
+      resolveRouteSystemPrompt(FUNCTION_ID),
+      getDynamicPrompts(user.id, FUNCTION_ID),
+    ]);
     const itemsBlock = items.map((item, index) => `${index + 1}. ${item}`).join("\n");
     const userMessage = [
       accountName ? `Account/company name: ${accountName}` : "",
@@ -44,7 +35,7 @@ module.exports = async function handler(req, res) {
     ].filter(Boolean).join("\n\n");
 
     const result = await callGemini({
-      systemPrompt: withDynamicPrompts(BASE_SYSTEM_PROMPT, dynamicPrompts),
+      systemPrompt: withDynamicPrompts(systemPrompt, dynamicPrompts),
       userMessage,
       temperature: 0.6,
       maxOutputTokens: 1024,

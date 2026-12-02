@@ -1,5 +1,6 @@
 const { callScopedJson, required } = require("../_lib/ai-route-helpers");
 const { handleOptions, readJsonBody, sendError, sendJson } = require("../_lib/http");
+const { resolveRouteSystemPrompt } = require("../_lib/org-global-settings");
 const { getUserFromRequest } = require("../_lib/supabase");
 
 const FUNCTION_ID = "daily-briefing";
@@ -22,25 +23,6 @@ const RESPONSE_SCHEMA = {
   required: ["priorities"],
 };
 
-const SYSTEM_PROMPT = `You are an executive sales command-center advisor for Rightfiber.
-
-Create a concise daily briefing that tells the seller where executive attention should go today. This is not a task list. It is a prioritization engine that weighs buying signals, pipeline risk, relationship momentum, sequence timing, and stale account activity.
-
-Prioritize:
-1. Fresh Cognito buying signals tied to named accounts.
-2. Late-stage, high-MRC, committed, or time-sensitive deals.
-3. Accounts with recent activity that suggests momentum, risk, or an executive follow-up opportunity.
-4. Due sequence steps only when the next touch matters strategically.
-5. Overdue tasks only when they protect revenue, executive access, or a customer commitment.
-6. Nurture accounts only when there is no stronger active opportunity.
-
-Rules:
-- Do not simply summarize every task, deal, or sequence step.
-- Prefer 3 to 5 priorities. If the data is light, return fewer.
-- Each priority title should be an action-oriented executive headline.
-- Each reason should explain why it matters now and what context justifies the priority.
-- Avoid generic advice and avoid inventing facts.
-- Return only JSON with a "priorities" array of objects containing "title" and "reason".`;
 
 function toDate(value) {
   const date = value ? new Date(value) : null;
@@ -195,10 +177,11 @@ module.exports = async function handler(req, res) {
       "Return only the priorities worth executive attention today. Do not list every input item.",
     ].join("\n\n");
 
+    const { systemPrompt } = await resolveRouteSystemPrompt(FUNCTION_ID);
     const { data, model } = await callScopedJson({
       userId: user.id,
       functionId: FUNCTION_ID,
-      systemPrompt: SYSTEM_PROMPT,
+      systemPrompt,
       userMessage,
       responseSchema: RESPONSE_SCHEMA,
       temperature: 0.35,

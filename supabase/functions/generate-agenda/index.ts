@@ -1,3 +1,5 @@
+import { fetchOrgGlobalSettings, resolveEdgeSystemPrompt } from "../_shared/org-global-settings.ts";
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
@@ -5,7 +7,7 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, GET, OPTIONS, PUT, DELETE",
 };
 
-const SYSTEM_PROMPT = `You are a Senior Account Executive at Rightfiber, focused on enterprise accounts. Your tone is professionally casual: confident, warm, and direct—not stiff or corporate.
+const NEUTRAL_SYSTEM_PROMPT = `You are a Senior Account Executive focused on enterprise accounts. Your tone is professionally casual: confident, warm, and direct—not stiff or corporate.
 
 The user will give you an ordered list of agenda items for a customer meeting (virtual or in person). Your task is to write a single block of text suitable for pasting into a calendar invite body. The text must include:
 1. A brief, friendly intro that sets a professional but warm tone. If an account or company name is provided, you may reference it naturally (e.g. "Looking forward to our meeting with [Account]…").
@@ -78,6 +80,8 @@ Deno.serve(async (req) => {
       userMessage += "\n\nAdditional context from user: " + prompt;
     }
 
+    const settingsRow = await fetchOrgGlobalSettings();
+    const systemPrompt = resolveEdgeSystemPrompt("agenda-generation", NEUTRAL_SYSTEM_PROMPT, settingsRow);
     const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.7-flash:generateContent?key=${apiKey}`;
     const response = await fetch(url, {
       method: "POST",
@@ -85,7 +89,7 @@ Deno.serve(async (req) => {
       body: JSON.stringify({
         contents: [
           {
-            parts: [{ text: SYSTEM_PROMPT + "\n\n" + userMessage }],
+            parts: [{ text: systemPrompt + "\n\n" + userMessage }],
           },
         ],
         generationConfig: {

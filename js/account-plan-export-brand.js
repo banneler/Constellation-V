@@ -1,28 +1,37 @@
 /**
- * GPC corporate brand tokens for Strategic Account OS exports.
- * Aligned with GPC PowerPoint template guide (Arial Nova family, approved palette).
+ * Export brand tokens for Strategic Account OS PDF and PowerPoint.
+ * Colors, type, logos, and the company name come from org global settings.
+ * Unset values fall back to a neutral palette with no customer identity.
  */
 
-export const GPC_BRAND = Object.freeze({
-    navyDark: '#051B2D',
-    navyDeep: '#092E4C',
-    teal: '#1181AA',
-    lime: '#9CCA3C',
-    gray: '#D1D1D1',
-    textDark: '#051B2D',
-    white: '#ffffff',
-    fontHeading: '"Arial Nova", Arial, Helvetica, sans-serif',
-    fontBody: '"Arial Nova Light", "Arial Nova", Arial, Helvetica, sans-serif',
-    companyName: 'Great Plains Communications',
-});
+import { exportFooterName, resolveExportBrand } from './org-global-settings-core.mjs';
 
-export const GPC_LOGO_WHITE = 'assets/gpc/GPC-White-Logo.png';
-export const GPC_LOGO_NAVY = 'assets/gpc/GPC-Navy-Logo.png';
+let activeBrand = resolveExportBrand(null);
 
-/** Native logo asset dimensions — used to preserve aspect ratio in PPTX. */
-export const GPC_LOGO_NATURAL_WIDTH = 1022;
-export const GPC_LOGO_NATURAL_HEIGHT = 441;
-export const GPC_LOGO_ASPECT = GPC_LOGO_NATURAL_WIDTH / GPC_LOGO_NATURAL_HEIGHT;
+export function getActiveExportBrand() {
+    return activeBrand;
+}
+
+export function applyActiveExportBrand(settings) {
+    activeBrand = resolveExportBrand(settings);
+    if (typeof document !== 'undefined') {
+        document.getElementById('account-plan-export-styles')?.remove();
+    }
+    return activeBrand;
+}
+
+export function exportBrandFooterName() {
+    return exportFooterName(activeBrand);
+}
+
+export function brandLogoMarkup(variant, className) {
+    const src = variant === 'white' ? activeBrand.logoWhite : activeBrand.logoNavy;
+    if (!src) return '';
+    const alt = activeBrand.companyName || '';
+    const safeSrc = String(src).replace(/"/g, '');
+    const safeAlt = alt.replace(/"/g, '');
+    return `<img class="${className}" src="${safeSrc}" alt="${safeAlt}" crossorigin="anonymous" />`;
+}
 
 /**
  * Fit a logo inside a bounding box without stretching.
@@ -31,12 +40,13 @@ export const GPC_LOGO_ASPECT = GPC_LOGO_NATURAL_WIDTH / GPC_LOGO_NATURAL_HEIGHT;
  * @param {number} [aspect]
  * @returns {{ w: number, h: number }}
  */
-export function fitLogoDimensions(maxW, maxH, aspect = GPC_LOGO_ASPECT) {
+export function fitLogoDimensions(maxW, maxH, aspect = activeBrand.logoAspect) {
+    const ratio = aspect > 0 ? aspect : activeBrand.logoAspect;
     let w = maxW;
-    let h = w / aspect;
+    let h = w / ratio;
     if (h > maxH) {
         h = maxH;
-        w = h * aspect;
+        w = h * ratio;
     }
     return { w, h };
 }
@@ -50,7 +60,7 @@ export function fitLogoDimensions(maxW, maxH, aspect = GPC_LOGO_ASPECT) {
  * @param {number} [aspect]
  * @returns {{ x: number, y: number, w: number, h: number }}
  */
-export function positionLogoTopRight(slotX, slotY, slotW, slotH, aspect = GPC_LOGO_ASPECT) {
+export function positionLogoTopRight(slotX, slotY, slotW, slotH, aspect = activeBrand.logoAspect) {
     const { w, h } = fitLogoDimensions(slotW, slotH, aspect);
     return {
         x: slotX + slotW - w,
@@ -63,6 +73,6 @@ export function positionLogoTopRight(slotX, slotY, slotW, slotH, aspect = GPC_LO
 /**
  * @param {Date} date
  */
-export function formatGpcFooterDate(date) {
+export function formatExportFooterDate(date) {
     return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }

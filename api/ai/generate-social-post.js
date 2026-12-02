@@ -1,23 +1,10 @@
 const { callScopedText, loadProductVerbiage, required } = require("../_lib/ai-route-helpers");
 const { handleOptions, readJsonBody, sendError, sendJson } = require("../_lib/http");
+const { resolveRouteSystemPrompt } = require("../_lib/org-global-settings");
 const { getUserFromRequest } = require("../_lib/supabase");
 
 const FUNCTION_ID = "social-post";
 
-const SYSTEM_PROMPT = `You are a LinkedIn thought leadership writer for Rightfiber.
-
-Write a professional post that gives the seller a clear point of view, not a generic article recap. The post should connect the article/topic to a business implication for enterprise connectivity, IT modernization, operational resilience, cloud access, security, customer experience, or regional growth when relevant.
-
-Rules:
-- Lead with a strong hook or useful observation.
-- Do not simply summarize the article.
-- Avoid hype, buzzword stuffing, and corporate filler.
-- Use LinkedIn-friendly whitespace with short paragraphs.
-- Make the post sound like a knowledgeable human seller, not a brand press release.
-- If product context is provided, weave it in as strategic relevance, not a sales pitch.
-- End with a thoughtful question or discussion prompt when natural.
-- Keep hashtags limited and relevant.
-- Return only the final LinkedIn post text. Do not return JSON, markdown fences, labels, commentary, or explanations.`;
 
 module.exports = async function handler(req, res) {
   if (handleOptions(req, res)) return;
@@ -30,17 +17,20 @@ module.exports = async function handler(req, res) {
     const topic = userPrompt || article?.summary || article?.title || article?.headline;
     required(topic, "Missing social post topic.");
 
-    const productContext = await loadProductVerbiage(product_names, industry);
+    const [productContext, resolved] = await Promise.all([
+      loadProductVerbiage(product_names, industry),
+      resolveRouteSystemPrompt(FUNCTION_ID),
+    ]);
+    const { systemPrompt, productContextLabel } = resolved;
     const userMessage = [
       article ? `Article/item JSON:\n${JSON.stringify(article, null, 2)}` : `Topic: ${topic}`,
-      productContext ? `Rightfiber context:\n${productContext}` : "",
+      productContext ? `${productContextLabel}:\n${productContext}` : "",
       "Create a post that adds perspective beyond the source material.",
     ].filter(Boolean).join("\n\n");
-
     const { text, model } = await callScopedText({
       userId: user.id,
       functionId: FUNCTION_ID,
-      systemPrompt: SYSTEM_PROMPT,
+      systemPrompt,
       userMessage,
       temperature: 0.6,
       maxOutputTokens: 2200,

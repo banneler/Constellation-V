@@ -1,5 +1,6 @@
 const { callScopedJson, loadProductVerbiage, required } = require("../_lib/ai-route-helpers");
 const { handleOptions, readJsonBody, sendError, sendJson } = require("../_lib/http");
+const { resolveRouteSystemPrompt } = require("../_lib/org-global-settings");
 const { getUserFromRequest } = require("../_lib/supabase");
 
 const FUNCTION_ID = "sequence-generation";
@@ -38,22 +39,6 @@ function generateDynamicExample(stepTypes) {
   return JSON.stringify({ steps: exampleSteps }, null, 2);
 }
 
-const SYSTEM_PROMPT = `You are an expert enterprise sales sequence strategist and copywriter for Rightfiber.
-
-Generate practical, multi-touch outreach sequences that create a coherent progression over time. The sequence should feel like a thoughtful campaign, not a stack of disconnected emails. Use reference sequences only to understand preferred cadence, channel mix, and level of detail; do not copy their wording.
-
-Rules:
-- Generate exactly the requested number of steps.
-- Use only the requested step types.
-- Preserve placeholders exactly: [FirstName], [LastName], [AccountName].
-- Each step should have a distinct job: open a relevant business issue, create curiosity, add proof/context, handle silence, or prompt a clear next action.
-- Do not repeat the same CTA or value proposition across steps.
-- Email subjects should be short, specific, and non-spammy.
-- Call and Task steps should describe the seller action or objective, not pretend to be customer-facing copy.
-- LinkedIn steps should be conversational and shorter than email steps.
-- Use product context strategically when provided, but do not stuff product language into every step.
-- Delay days should create a realistic cadence across the requested total duration.
-- Return only JSON with a single "steps" array.`;
 
 module.exports = async function handler(req, res) {
   if (handleOptions(req, res)) return;
@@ -95,10 +80,11 @@ module.exports = async function handler(req, res) {
       `Example JSON structure:\n${generateDynamicExample(stepTypes)}`,
     ].filter(Boolean).join("\n\n");
 
+    const { systemPrompt } = await resolveRouteSystemPrompt(FUNCTION_ID);
     const { data, model } = await callScopedJson({
       userId: user.id,
       functionId: FUNCTION_ID,
-      systemPrompt: SYSTEM_PROMPT,
+      systemPrompt,
       userMessage,
       responseSchema: RESPONSE_SCHEMA,
       temperature: 0.55,
