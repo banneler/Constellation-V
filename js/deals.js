@@ -25,7 +25,8 @@ import {
     addDealInsightsWireframe,
     reloadHUDWireframes,
     getState,
-    filterOutOwnershipOrphanedCrmRows
+    filterOutOwnershipOrphanedCrmRows,
+    initializeAppState
 } from './shared_constants.js';
 
 document.addEventListener("DOMContentLoaded", async () => {
@@ -34,6 +35,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     let state = {
         currentUser: null,
+        isManager: false,
         deals: [],
         accounts: [],
         dealStages: [],
@@ -55,6 +57,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         hideRenewals: false,
         managerSelectedUserId: ''  // '' = all team; UUID = single user's pipeline
     };
+
+    function viewerIsManager() {
+        return state.isManager === true;
+    }
 
     // --- DOM Element Selectors ---
     const dealsByStageCanvas = document.getElementById('deals-by-stage-chart');
@@ -110,7 +116,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     function applyMobileDealsDefaults() {
         if (!isMobileDealsViewport()) return;
         state.currentView = 'board';
-        const isManager = state.currentUser?.user_metadata?.is_manager === true;
+        const isManager = viewerIsManager();
         state.dealsViewMode = isManager ? 'all' : 'mine';
         state.managerSelectedUserId = '';
         state.filterStages = [];
@@ -135,7 +141,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         const skipLoader = opts.skipLoader === true;
         if (!skipLoader) showGlobalLoader();
-        const isManager = state.currentUser.user_metadata?.is_manager === true;
+        const isManager = viewerIsManager();
         const isTeamView = state.dealsViewMode === 'all' && isManager;
 
         const dealsQuery = supabase.from("deals").select("*");
@@ -205,7 +211,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     function populateManagerPipelineSelect() {
         if (!managerPipelineSelect || !managerPipelineSelectWrap) return;
-        const isManager = state.currentUser?.user_metadata?.is_manager === true;
+        const isManager = viewerIsManager();
         const isTeamView = state.dealsViewMode === 'all' && isManager;
         if (!isTeamView) {
             if (managerPipelineTomSelect) {
@@ -329,7 +335,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     function getEffectiveDeals() {
         let deals = state.deals || [];
-        const isManager = state.currentUser?.user_metadata?.is_manager === true;
+        const isManager = viewerIsManager();
         if (isManager && state.dealsViewMode === 'all') {
             const pipelineUserIds = new Set((state.allUsersQuotas || []).filter(q => q && q.user_id).map(q => q.user_id));
             if (state.managerSelectedUserId) {
@@ -452,7 +458,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const sortedStages = Object.entries(stageMrc).sort(([, a], [, b]) => a - b);
         const labels = sortedStages.map(([stage]) => stage);
         const data = sortedStages.map(([, mrc]) => mrc);
-        const isManager = state.currentUser.user_metadata?.is_manager === true;
+        const isManager = viewerIsManager();
         const isMyTeamView = state.dealsViewMode === 'all' && isManager;
         let effectiveMonthlyQuota = state.currentUserQuota;
         if (isMyTeamView) effectiveMonthlyQuota = state.managerSelectedUserId ? (state.allUsersQuotas.find(q => q && q.user_id === state.managerSelectedUserId)?.monthly_quota || 0) : state.allUsersQuotas.reduce((sum, quota) => sum + (quota.monthly_quota || 0), 0);
@@ -502,7 +508,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             else if (monthDiff > 2) { funnel['90+ Days'] += deal.mrc || 0; }
         });
         const labels = Object.keys(funnel), data = Object.values(funnel);
-        const isManager = state.currentUser.user_metadata?.is_manager === true;
+        const isManager = viewerIsManager();
         const isMyTeamView = state.dealsViewMode === 'all' && isManager;
         let effectiveMonthlyQuota = state.currentUserQuota;
         if (isMyTeamView) effectiveMonthlyQuota = state.managerSelectedUserId ? (state.allUsersQuotas.find(q => q && q.user_id === state.managerSelectedUserId)?.monthly_quota || 0) : state.allUsersQuotas.reduce((sum, quota) => sum + (quota.monthly_quota || 0), 0);
@@ -1238,7 +1244,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const renderDealsMetrics = () => {
         if (!metricCurrentCommit) return;
-        const isManager = state.currentUser.user_metadata?.is_manager === true;
+        const isManager = viewerIsManager();
         const isMyTeamView = state.dealsViewMode === 'all' && isManager;
         if (metricCurrentCommitTitle && metricBestCaseTitle) {
             metricCurrentCommitTitle.textContent = isMyTeamView ? "My Team's Current Commit" : "My Current Commit";
@@ -2115,7 +2121,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         if (viewAllDealsBtn) {
             viewAllDealsBtn.addEventListener('click', async () => {
-                const isManager = state.currentUser.user_metadata?.is_manager === true;
+                const isManager = viewerIsManager();
                 if (!isManager) return showToast("You must be a manager to view all deals.", 'error');
                 state.dealsViewMode = 'all';
                 viewAllDealsBtn.classList.add('active');
@@ -2224,12 +2230,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     async function initializePage() {
         await loadSVGs();
         updateActiveNavLink();
-        const { data: { session } } = await supabase.auth.getSession();
-        if (session) {
-            state.currentUser = session.user;
+        const appState = await initializeAppState(supabase);
+        if (appState?.currentUser) {
+            state.currentUser = appState.currentUser;
+            state.isManager = appState.isManager === true;
             await setupUserMenuAndAuth(supabase, state, { skipImpersonation: true });
             if (dealsViewToggleDiv) {
-                const isManager = state.currentUser.user_metadata?.is_manager === true;
+                const isManager = viewerIsManager();
                 dealsViewToggleDiv.classList.toggle('hidden', !isManager);
                 if (isManager) {
                     state.dealsViewMode = 'all';

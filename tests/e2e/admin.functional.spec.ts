@@ -24,7 +24,7 @@ test.describe('Admin + AI Admin (functional)', () => {
     await page.waitForTimeout(2500);
 
     if (!(await ensureAdminPage(page))) {
-      test.skip(true, 'E2E user lacks user_metadata.is_admin — admin tests require admin user');
+      test.skip(true, 'E2E user is not a manager or app_metadata admin — admin tests require a server-side manager or admin');
       return;
     }
 
