@@ -1,4 +1,5 @@
 import { corsHeaders } from "../_shared/cors.ts";
+import { isServerAdmin } from "../_shared/manager-access.ts";
 
 const LONG_BAN_DURATION = "876000h"; // 100 years; keeps the auth user for audit/history.
 
@@ -65,7 +66,7 @@ async function getRequester(token: string) {
       apikey: anonKey,
       Authorization: `Bearer ${token}`,
     },
-  }) as { id?: string; user_metadata?: Record<string, unknown>; app_metadata?: Record<string, unknown> };
+  }) as { id?: string; app_metadata?: Record<string, unknown> };
 
   if (!user?.id) throw Object.assign(new Error("Supabase session did not include a user id."), { status: 401 });
   return user;
@@ -92,14 +93,10 @@ async function loadUserQuota(userId: string) {
   return rows?.[0] || null;
 }
 
-function isAdminFromMetadata(user: { user_metadata?: Record<string, unknown>; app_metadata?: Record<string, unknown> }) {
-  return user.user_metadata?.is_admin === true || user.app_metadata?.is_admin === true;
-}
-
-async function assertManagerOrAdmin(user: { id?: string; user_metadata?: Record<string, unknown>; app_metadata?: Record<string, unknown> }) {
+async function assertManagerOrAdmin(user: { id?: string; app_metadata?: Record<string, unknown> }) {
   if (!user.id) throw Object.assign(new Error("Missing requester id."), { status: 401 });
   const quota = await loadUserQuota(user.id);
-  const allowed = quota?.is_manager === true || isAdminFromMetadata(user);
+  const allowed = quota?.is_manager === true || isServerAdmin(user);
   if (!allowed) {
     throw Object.assign(new Error("Only managers or admins can change user activation status."), { status: 403 });
   }

@@ -16,6 +16,7 @@ import {
     showToast
 } from './shared_constants.js';
 import { applyPathfinderNavigation } from './pathfinder-feature.mjs';
+import { isServerAdmin } from './manager-access.mjs';
 
 const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -608,6 +609,12 @@ async function handleSaveUser(e) {
 
         if (error) throw error;
 
+        const { error: managerError } = await supabase.rpc('set_user_manager_flag', {
+            p_user_id: userId,
+            p_is_manager: isManagerStatus
+        });
+        if (managerError) throw managerError;
+
         console.log('Function response:', data);
         alert(`User updated successfully!`);
 
@@ -802,7 +809,7 @@ async function initializePage() {
     const appState = await initializeAppState(supabase);
     if (!appState.currentUser) { hideGlobalLoader(); window.location.href = "index.html"; return; }
     state.currentUser = appState.currentUser;
-    if (appState.isManager !== true && state.currentUser.user_metadata?.is_admin !== true) {
+    if (appState.isManager !== true && !isServerAdmin(state.currentUser)) {
         hideGlobalLoader();
         alert("Access Denied: You must be a manager or admin to view this page.");
         window.location.href = "command-center.html";

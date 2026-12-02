@@ -6,9 +6,8 @@
 -- with optional reassignment of contacts, contact sequences, activities, deals, and tasks (user_id) for that account.
 -- Aligns with RLS: "Users can manage their own …" on activities/deals/tasks.
 --
--- Manager gate: same OR logic as public.is_manager() (see manager_helpers.sql). Inlined here because
--- SECURITY INVOKER helpers called from SECURITY DEFINER can see a null auth context in some PG setups.
--- If reassignment still fails with "Only managers…", refresh the session (JWT may be stale after metadata edits).
+-- Manager gate: user_quotas.is_manager OR app_metadata. user_metadata is ignored.
+-- Inlined because helpers called from SECURITY DEFINER can see a null auth context in some PG setups.
 
 DROP FUNCTION IF EXISTS public.reassign_account_to_user(bigint, uuid, boolean, boolean, boolean);
 DROP FUNCTION IF EXISTS public.reassign_account_to_user(bigint, uuid, boolean, boolean, boolean, boolean);
@@ -40,7 +39,6 @@ BEGIN
 
     IF NOT (
         COALESCE(v_quotas_manager, false)
-        OR public.is_manager_from_jwt_meta(v_jwt -> 'user_metadata')
         OR public.is_manager_from_jwt_meta(v_jwt -> 'app_metadata')
     ) THEN
         RAISE EXCEPTION 'Only managers can reassign accounts';

@@ -22,6 +22,7 @@ import {
     formatLocalDate,
 } from './insights-period.mjs';
 import { activityConvertsAlert, buildConvertedAlertIds } from './insights-cognito.mjs';
+import { isServerAdmin } from './manager-access.mjs';
 
 const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -1571,7 +1572,7 @@ async function initializePage() {
     }
 
     state.currentUser = appState.currentUser;
-    const isAdmin = state.currentUser.user_metadata?.is_admin === true;
+    const isAdmin = isServerAdmin(state.currentUser);
     const canAccess = appState.isManager === true || isAdmin;
 
     await setupUserMenuAndAuth(supabase, appState);

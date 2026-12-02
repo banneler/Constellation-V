@@ -5,6 +5,7 @@ import { initHUD, refreshHUDNodes, removeDealInsightsWireframe, addDealInsightsW
 import { SUPABASE_URL, SUPABASE_ANON_KEY, APPROVED_SIGNUP_DOMAINS } from './env.config.js';
 import { handleIntegrationsQueryToast } from './integrations.js';
 import { applyPathfinderNavigation, isPathfinderEnabled } from './pathfinder-feature.mjs';
+import { isServerManager } from './manager-access.mjs';
 
 export { refreshHUDNodes, removeDealInsightsWireframe, addDealInsightsWireframe, reloadHUDWireframes };
 export { SUPABASE_URL, SUPABASE_ANON_KEY, APPROVED_SIGNUP_DOMAINS };
@@ -242,10 +243,8 @@ export async function initializeAppState(supabase) {
     }
 
 
-    // Check if the user is a manager (user_quotas or user_metadata fallback - deals uses user_metadata)
-    const isManagerFromQuotas = currentUserProfile?.is_manager === true;
-    const isManagerFromMetadata = user.user_metadata?.is_manager === true;
-    if (isManagerFromQuotas || isManagerFromMetadata) {
+    // Manager access comes from user_quotas or app_metadata, never user_metadata.
+    if (isServerManager(user, currentUserProfile)) {
         appState.isManager = true;
         
         // If they are a manager, fetch all other users to populate the impersonation dropdown
@@ -955,6 +954,8 @@ export async function setupUserMenuAndAuth(supabase, appState, options = {}) {
                 return false;
             }
 
+            // Name and quota only. is_manager is omitted so a first login cannot
+            // self-promote; the database also rejects that flag from non-managers.
             const { error: upsertError } = await supabase
                 .from('user_quotas')
                 .upsert({
