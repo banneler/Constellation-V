@@ -4,7 +4,7 @@
  * Produces a multi-slide "Strategic Account Plan" deck on a 16:9 canvas
  * styled to match the premium "Editorial Print" aesthetic of our PDF
  * dossier (see js/account-plan-export-templates.js for the visual
- * reference). The deck opens with a geometric GPC-branded cover page,
+ * reference). The deck opens with a geometric branded cover page,
  * followed by content slides that render against a clean white master.
  *
  * Deck order:
@@ -20,8 +20,7 @@
  *
  * Theming (Task 1 + Task 3):
  *   • Light slide master (white background, navy logo top-right,
- *     subtle footer rule + "Great Plains Communications | Strategic
- *     Account Plan" running text + manual N/total page number).
+ *     subtle footer rule + company name running text + manual N/total page number).
  *   • All content slides apply that master, inheriting the running
  *     chrome automatically — no per-slide footer rebuild.
  *   • Cover slide does NOT use the master; it carries its own dark
@@ -37,10 +36,9 @@
  */
 
 import {
-    GPC_BRAND,
-    GPC_LOGO_NAVY,
-    GPC_LOGO_WHITE,
-    formatGpcFooterDate,
+    exportBrandFooterName,
+    formatExportFooterDate,
+    getActiveExportBrand,
     positionLogoTopRight,
 } from './account-plan-export-brand.js';
 import { normalizePlan, getWhiteSpaceRows } from './account-plan-data.js';
@@ -113,11 +111,11 @@ const THEME = Object.freeze({
     secondary: '475569',    // slate-600 (subtitle / kicker text)
     softMuted: '94A3B8',    // slate-400 (very low-emphasis text)
     panelBorder: 'E2E8F0',  // slate-200 (panel + table cell borders)
-    trackBg: 'E2E8F0',      // slider track background per Task 3
-    accent: stripHash(GPC_BRAND.teal),       // GPC teal — primary brand accent
-    accentAlt: stripHash(GPC_BRAND.lime),    // GPC lime — secondary brand accent
-    accentDark: stripHash(GPC_BRAND.navyDeep), // navy-deep — used for cover/headers
-    coverBg: stripHash(GPC_BRAND.navyDark),  // cover slide background
+    trackBg: 'E2E8F0',      // slider track background
+    get accent() { return stripHash(getActiveExportBrand().teal); },
+    get accentAlt() { return stripHash(getActiveExportBrand().lime); },
+    get accentDark() { return stripHash(getActiveExportBrand().navyDeep); },
+    get coverBg() { return stripHash(getActiveExportBrand().navyDark); },
     hazard: 'B45309',       // amber-700 — restrained warning hue for inverse-high sliders
     font: 'Arial',
 });
@@ -126,9 +124,9 @@ const THEME = Object.freeze({
 const SHAPE_NO_LINE = Object.freeze({ type: 'none' });
 
 /** Explicit solid fills — avoids subtle rect vs rtTriangle rendering differences. */
-const COVER_TEAL_FILL = Object.freeze({ type: 'solid', color: THEME.accent });
-const COVER_NAVY_FILL = Object.freeze({ type: 'solid', color: THEME.accentDark });
-const COVER_LIME_FILL = Object.freeze({ type: 'solid', color: THEME.accentAlt });
+function coverTealFill() { return { type: 'solid', color: THEME.accent }; }
+function coverNavyFill() { return { type: 'solid', color: THEME.accentDark }; }
+function coverLimeFill() { return { type: 'solid', color: THEME.accentAlt }; }
 
 // Strict typographic scale — every content slide honors these sizes so
 // PowerPoint never inflates body copy past the bounding box.
@@ -191,15 +189,13 @@ function panelContentLayout(panelX, panelY, panelW, panelH) {
     };
 }
 
-// Tension badges (Task 3 — "retain GPC brand blue/green"). We cycle the
-// brand teal, brand lime, and brand navy-deep so each row reads as an
-// intentional on-brand spectrum rather than a rainbow. Text color is
-// flipped depending on contrast against the fill.
-const TENSION_BADGE_PALETTE = Object.freeze([
-    { fill: stripHash(GPC_BRAND.teal),     text: 'FFFFFF' },
-    { fill: stripHash(GPC_BRAND.lime),     text: '0F172A' },
-    { fill: stripHash(GPC_BRAND.navyDeep), text: 'FFFFFF' },
-]);
+function tensionBadgePalette() {
+    return [
+        { fill: THEME.accent, text: 'FFFFFF' },
+        { fill: THEME.accentAlt, text: '0F172A' },
+        { fill: THEME.accentDark, text: 'FFFFFF' },
+    ];
+}
 
 const MAX_BLINDSPOTS = 8;
 const MAX_SIGNALS = 8;
@@ -212,13 +208,15 @@ const ENTRY_NEXT_MOVE_FLOAT_GAP = 0.14;
 const ENTRY_CARD_HEIGHT_RATIO = 0.80;
 
 /** Score-indexed fill + label colors for the momentum KPI gauge. */
-const MOMENTUM_SCORE_STYLES = Object.freeze([
-    { fill: '64748B', text: 'FFFFFF' },
-    { fill: 'B45309', text: 'FFFFFF' },
-    { fill: stripHash(GPC_BRAND.teal), text: 'FFFFFF' },
-    { fill: stripHash(GPC_BRAND.lime), text: '0F172A' },
-    { fill: stripHash(GPC_BRAND.navyDeep), text: 'FFFFFF' },
-]);
+function momentumScoreStyles() {
+    return [
+        { fill: '64748B', text: 'FFFFFF' },
+        { fill: 'B45309', text: 'FFFFFF' },
+        { fill: THEME.accent, text: 'FFFFFF' },
+        { fill: THEME.accentAlt, text: '0F172A' },
+        { fill: THEME.accentDark, text: 'FFFFFF' },
+    ];
+}
 
 // Document title — strictly "Strategic Account Plan" per the new brief.
 // Centralised so every chrome surface (cover, header runner, footer,
@@ -227,7 +225,7 @@ const DOC_TITLE = 'Strategic Account Plan';
 
 // Slide master title. The string is the lookup key passed to
 // `pptx.addSlide({ masterName })` for every content slide.
-const MASTER_NAME = 'GPC_CONTENT';
+const MASTER_NAME = 'BRAND_CONTENT';
 
 /**
  * pptxgenjs accepts color strings without the leading "#". We strip it
@@ -275,15 +273,16 @@ export async function generateExecPresentationPptx(plan, account, presentationHi
     // Logos — load both variants in parallel. Both are optional: if the
     // fetch fails we render the deck without imagery rather than hard-
     // failing the export.
+    const brand = getActiveExportBrand();
     const [navyLogo, whiteLogo] = await Promise.all([
-        loadLogoDataUrl(GPC_LOGO_NAVY),
-        loadLogoDataUrl(GPC_LOGO_WHITE),
+        brand.logoNavy ? loadLogoDataUrl(brand.logoNavy) : Promise.resolve(null),
+        brand.logoWhite ? loadLogoDataUrl(brand.logoWhite) : Promise.resolve(null),
     ]);
 
     const pptx = new PptxGenJS();
     pptx.layout = 'LAYOUT_WIDE';                            // 13.333 × 7.5 inches.
-    pptx.author = GPC_BRAND.companyName;
-    pptx.company = GPC_BRAND.companyName;
+    pptx.author = exportBrandFooterName();
+    pptx.company = exportBrandFooterName();
     pptx.subject = `${accountName} — ${DOC_TITLE}`;
     pptx.title = `${accountName} — ${DOC_TITLE}`;
 
@@ -349,7 +348,7 @@ export async function generateExecPresentationPptx(plan, account, presentationHi
 //   • White background
 //   • Top-right navy logo (or blank if the asset failed to load)
 //   • Top-left running header — "[ACCOUNT NAME] · STRATEGIC ACCOUNT PLAN"
-//   • Footer hairline + footer text "Great Plains Communications |
+//   • Footer hairline + footer text "Company |
 //     Strategic Account Plan"
 //
 // We intentionally do NOT use pptxgenjs's built-in `slideNumber` config
@@ -430,7 +429,7 @@ function defineContentMaster(pptx, accountName, navyLogo) {
     //    (see addContentSlideChrome) to honour cover-excluded numbering.
     objects.push({
         text: {
-            text: `${GPC_BRAND.companyName.toUpperCase()} | ${DOC_TITLE.toUpperCase()}`,
+            text: `${exportBrandFooterName().toUpperCase()} | ${DOC_TITLE.toUpperCase()}`,
             options: {
                 x: MARGIN_X,
                 y: FOOTER_TEXT_Y,
@@ -483,7 +482,7 @@ function addCoverGeometricArt(slide) {
         y: 0,
         w: BAND_W + SEAM,
         h: SLIDE_H,
-        fill: COVER_TEAL_FILL,
+        fill: coverTealFill(),
         line: SHAPE_NO_LINE,
     });
     slide.addShape('rtTriangle', {
@@ -491,7 +490,7 @@ function addCoverGeometricArt(slide) {
         y: 0,
         w: TRI_W,
         h: SLIDE_H,
-        fill: COVER_TEAL_FILL,
+        fill: coverTealFill(),
         line: SHAPE_NO_LINE,
     });
 
@@ -501,7 +500,7 @@ function addCoverGeometricArt(slide) {
         y: 0,
         w: TRI_W,
         h: SLIDE_H,
-        fill: COVER_NAVY_FILL,
+        fill: coverNavyFill(),
         line: SHAPE_NO_LINE,
     });
 
@@ -511,7 +510,7 @@ function addCoverGeometricArt(slide) {
         y: 2.8,
         w: 2.533,
         h: 4.7,
-        fill: COVER_LIME_FILL,
+        fill: coverLimeFill(),
         flipH: true,
         line: SHAPE_NO_LINE,
     });
@@ -614,7 +613,7 @@ function buildCoverSlide(pptx, accountName, whiteLogo) {
         autoFit: false,
     });
 
-    slide.addText(formatGpcFooterDate(new Date()), {
+    slide.addText(formatExportFooterDate(new Date()), {
         x: titleX,
         y: titleCenterY + 1.22,
         w: titleW,
@@ -629,7 +628,7 @@ function buildCoverSlide(pptx, accountName, whiteLogo) {
         autoFit: false,
     });
 
-    slide.addText(GPC_BRAND.companyName.toUpperCase(), {
+    slide.addText(exportBrandFooterName().toUpperCase(), {
         x: titleX,
         y: SLIDE_H - 0.55,
         w: titleW,
@@ -1666,7 +1665,8 @@ function buildPsychologyTensionsSlide(pptx, ctx, pageNum, totalSlides) {
         const col = index % badgesPerRow;
         const bx = MARGIN_X + 0.30 + col * (badgeW + badgeGap);
         const by = badgeStartY + row * (badgeH + badgeRowGap);
-        const palette = TENSION_BADGE_PALETTE[index % TENSION_BADGE_PALETTE.length];
+        const paletteSet = tensionBadgePalette();
+        const palette = paletteSet[index % paletteSet.length];
         slide.addShape('roundRect', {
             x: bx,
             y: by,
@@ -2862,7 +2862,7 @@ function addHeadline(slide, text, x, y, w, h) {
  */
 function resolveMomentumStyle(score) {
     const idx = Math.min(5, Math.max(1, score)) - 1;
-    return MOMENTUM_SCORE_STYLES[idx];
+    return momentumScoreStyles()[idx];
 }
 
 /**

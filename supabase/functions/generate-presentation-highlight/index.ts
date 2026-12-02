@@ -1,9 +1,10 @@
 import { corsHeaders } from "../_shared/cors.ts";
+import { fetchOrgGlobalSettings, resolveEdgeSystemPrompt } from "../_shared/org-global-settings.ts";
 
 const GEMINI_MODEL_PRIMARY = "gemini-3.7-flash";
 const GEMINI_MODEL_FALLBACK = "gemini-3.7-flash";
 
-const SYSTEM_PROMPT = `You are the executive presentation strategist for Rightfiber, an enterprise connectivity and infrastructure partner.
+const NEUTRAL_SYSTEM_PROMPT = `You are an executive presentation strategist for an enterprise connectivity and infrastructure partner.
 
 You synthesize a Strategic Account Plan JSON (schema v2) into a THREE-SLIDE HIGHLIGHT REEL for a live executive discussion — NOT a document dump. The full plan summary PDF is the reference document; this presentation is the conversation backdrop.
 
@@ -318,6 +319,7 @@ async function callGemini(
   apiKey: string,
   model: string,
   userMessage: string,
+  systemPrompt: string,
 ): Promise<{ text: string; finishReason: string | null }> {
   const url =
     `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
@@ -327,7 +329,7 @@ async function callGemini(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       systemInstruction: {
-        parts: [{ text: SYSTEM_PROMPT }],
+        parts: [{ text: systemPrompt }],
       },
       contents: [
         {
@@ -396,6 +398,12 @@ Deno.serve(async (req) => {
       : "Account";
     const plan = compactPlanForPresentation(body.plan ?? {});
 
+    const settingsRow = await fetchOrgGlobalSettings();
+    const systemPrompt = resolveEdgeSystemPrompt(
+      "presentation-highlight",
+      NEUTRAL_SYSTEM_PROMPT,
+      settingsRow,
+    );
     const userMessage = [
       `Account: ${accountName}`,
       "",
@@ -408,7 +416,7 @@ Deno.serve(async (req) => {
     let modelUsed = GEMINI_MODEL_PRIMARY;
 
     try {
-      const primary = await callGemini(apiKey, GEMINI_MODEL_PRIMARY, userMessage);
+      const primary = await callGemini(apiKey, GEMINI_MODEL_PRIMARY, userMessage, systemPrompt);
       text = primary.text;
       finishReason = primary.finishReason;
     } catch (primaryErr) {
@@ -423,7 +431,7 @@ Deno.serve(async (req) => {
         "[generate-presentation-highlight] Primary model failed, trying fallback:",
         primaryErr,
       );
-      const fallback = await callGemini(apiKey, GEMINI_MODEL_FALLBACK, userMessage);
+      const fallback = await callGemini(apiKey, GEMINI_MODEL_FALLBACK, userMessage, systemPrompt);
       text = fallback.text;
       finishReason = fallback.finishReason;
       modelUsed = GEMINI_MODEL_FALLBACK;

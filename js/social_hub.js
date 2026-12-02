@@ -19,6 +19,7 @@ import {
     setModalDismissPolicy
 } from './shared_constants.js';
 import { AI_FUNCTION_IDS, callAiApi, mountAIFeedback } from './ai-memory.js';
+import { applySharePointGraphicsLink, loadOrgGlobalSettings } from './org-global-settings.js';
 
 document.addEventListener("DOMContentLoaded", async () => {
     injectGlobalNavigation();
@@ -312,6 +313,7 @@ async function initializePage() {
         return;
     }
     state.currentUser = appState.currentUser;
+    applySharePointGraphicsLink(document, await loadOrgGlobalSettings(supabase));
     await setupUserMenuAndAuth(supabase, getState());
     updateActiveNavLink();
     setupPageEventListeners();

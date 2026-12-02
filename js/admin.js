@@ -16,6 +16,8 @@ import {
     showToast
 } from './shared_constants.js';
 import { applyPathfinderNavigation } from './pathfinder-feature.mjs';
+import { AI_PROMPT_FIELDS } from './org-global-settings-core.mjs';
+import { applyFiberToolkitNavigation, loadOrgGlobalSettings } from './org-global-settings.js';
 
 const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -77,7 +79,9 @@ async function loadSettingsData() {
     state.dealStages = stages || [];
     state.activityTypes = types || [];
     state.orgSettings = orgSettings || { id: 1, email_calendar_enabled: false, pathfinder_enabled: false };
+    state.globalSettings = await loadOrgGlobalSettings(supabase, { force: true });
     renderSettingsPage();
+    renderGlobalSettings();
 }
 
 function renderSettingsPage() {
@@ -193,6 +197,149 @@ async function handlePathfinderToggle(e) {
         ? 'On — Pathfinder queue and account discovery controls are available.'
         : 'Currently off — discovery is hidden.';
     showToast(`Pathfinder ${enabled ? 'enabled' : 'disabled'}.`, 'success');
+}
+
+function fieldValue(id) {
+    return document.getElementById(id)?.value?.trim() || '';
+}
+
+function setFieldValue(id, value) {
+    const el = document.getElementById(id);
+    if (el) el.value = value ?? '';
+}
+
+function compactObject(source) {
+    return Object.fromEntries(Object.entries(source).filter(([, value]) => value !== '' && value != null && !Number.isNaN(value)));
+}
+
+function renderGlobalSettings() {
+    const settings = state.globalSettings;
+    const status = document.getElementById('org-global-settings-status');
+    const save = document.getElementById('org-global-settings-save');
+    if (!settings || settings.availability === 'unavailable') {
+        if (status) {
+            status.textContent = 'Global settings are not available yet. Apply the org_global_settings migration, then reload. Until then, AI and exports use neutral defaults and fiber tools stay available.';
+        }
+        if (save) save.disabled = true;
+        return;
+    }
+    if (save) save.disabled = false;
+    if (status) {
+        status.textContent = settings.availability === 'missing'
+            ? 'No settings row yet. Saving creates the CRM-wide defaults.'
+            : 'Per-user AI guidance in User Settings is unchanged by this form.';
+    }
+
+    setFieldValue('org-company-name', settings.companyName);
+    setFieldValue('org-company-short-name', settings.companyShortName);
+    setFieldValue('org-salesforce-base-url', settings.salesforceBaseUrl);
+    setFieldValue('org-salesforce-report-url', settings.salesforceQuoteReportUrl);
+    setFieldValue('org-sharepoint-url', settings.sharepointGraphicsUrl);
+    setFieldValue('org-proofing-email', settings.proofingEmail);
+    setFieldValue('org-signature-placeholder', settings.signaturePlaceholder);
+    const brand = settings.brand || {};
+    setFieldValue('org-brand-navy-dark', brand.navyDark || '');
+    setFieldValue('org-brand-navy-deep', brand.navyDeep || '');
+    setFieldValue('org-brand-teal', brand.teal || '');
+    setFieldValue('org-brand-lime', brand.lime || '');
+    setFieldValue('org-brand-gray', brand.gray || '');
+    setFieldValue('org-brand-text', brand.textDark || '');
+    setFieldValue('org-brand-font-heading', brand.fontHeading || '');
+    setFieldValue('org-brand-font-body', brand.fontBody || '');
+    setFieldValue('org-brand-logo-white', brand.logoWhite || '');
+    setFieldValue('org-brand-logo-navy', brand.logoNavy || '');
+    setFieldValue('org-brand-logo-width', brand.logoNaturalWidth || '');
+    setFieldValue('org-brand-logo-height', brand.logoNaturalHeight || '');
+    const proposal = settings.proposalBrand || {};
+    setFieldValue('org-proposal-name', proposal.name || '');
+    setFieldValue('org-proposal-logo', proposal.logoFile || proposal.logo_file || '');
+    setFieldValue('org-proposal-title-stem', proposal.titleStem || proposal.title_stem || '');
+    setFieldValue('org-proposal-interior-stem', proposal.interiorStem || proposal.interior_stem || '');
+    setFieldValue('org-proposal-why-label', proposal.whyLabel || proposal.why_label || '');
+    setFieldValue('org-proposal-about-label', proposal.aboutLabel || proposal.about_label || '');
+
+    const fiberToggle = document.getElementById('fiber-proposals-enabled-toggle');
+    const fiberHint = document.getElementById('fiber-proposals-enabled-hint');
+    if (fiberToggle) fiberToggle.checked = settings.fiberProposalsEnabled === true;
+    if (fiberHint) {
+        fiberHint.textContent = settings.fiberProposalsEnabled
+            ? 'On — Proposals and IRR stay in the navigation.'
+            : 'Off — Proposals and IRR stay hidden.';
+    }
+
+    const prompts = document.getElementById('org-ai-prompts');
+    if (prompts && prompts.dataset.built !== '1') {
+        prompts.dataset.built = '1';
+        prompts.innerHTML = AI_PROMPT_FIELDS.map((field) => `
+            <label class="org-ai-prompt">
+                <span>${escapeHtml(field.label)}</span>
+                <textarea data-ai-prompt="${escapeHtml(field.id)}" rows="6"></textarea>
+            </label>
+        `).join('');
+    }
+    prompts?.querySelectorAll('[data-ai-prompt]').forEach((el) => {
+        el.value = settings.aiPrompts?.[el.dataset.aiPrompt] || '';
+    });
+}
+
+async function saveGlobalSettings() {
+    const save = document.getElementById('org-global-settings-save');
+    if (save) save.disabled = true;
+    const aiPrompts = {};
+    document.querySelectorAll('[data-ai-prompt]').forEach((el) => {
+        const value = el.value.trim();
+        if (value) aiPrompts[el.dataset.aiPrompt] = value;
+    });
+    const width = Number(fieldValue('org-brand-logo-width'));
+    const height = Number(fieldValue('org-brand-logo-height'));
+    const row = {
+        id: 1,
+        company_name: fieldValue('org-company-name'),
+        company_short_name: fieldValue('org-company-short-name'),
+        salesforce_base_url: fieldValue('org-salesforce-base-url'),
+        salesforce_quote_report_url: fieldValue('org-salesforce-report-url'),
+        sharepoint_graphics_url: fieldValue('org-sharepoint-url'),
+        proofing_email: fieldValue('org-proofing-email'),
+        fiber_proposals_enabled: Boolean(document.getElementById('fiber-proposals-enabled-toggle')?.checked),
+        signature_placeholder: fieldValue('org-signature-placeholder'),
+        brand: compactObject({
+            navyDark: fieldValue('org-brand-navy-dark'),
+            navyDeep: fieldValue('org-brand-navy-deep'),
+            teal: fieldValue('org-brand-teal'),
+            lime: fieldValue('org-brand-lime'),
+            gray: fieldValue('org-brand-gray'),
+            textDark: fieldValue('org-brand-text'),
+            fontHeading: fieldValue('org-brand-font-heading'),
+            fontBody: fieldValue('org-brand-font-body'),
+            logoWhite: fieldValue('org-brand-logo-white'),
+            logoNavy: fieldValue('org-brand-logo-navy'),
+            logoNaturalWidth: width > 0 ? width : '',
+            logoNaturalHeight: height > 0 ? height : '',
+        }),
+        proposal_brand: compactObject({
+            name: fieldValue('org-proposal-name'),
+            logoFile: fieldValue('org-proposal-logo'),
+            titleStem: fieldValue('org-proposal-title-stem'),
+            interiorStem: fieldValue('org-proposal-interior-stem'),
+            whyLabel: fieldValue('org-proposal-why-label'),
+            aboutLabel: fieldValue('org-proposal-about-label'),
+        }),
+        ai_prompts: aiPrompts,
+        updated_by: state.currentUser?.id || null,
+    };
+
+    const { error } = await supabase
+        .from('org_global_settings')
+        .upsert(row, { onConflict: 'id' });
+    if (save) save.disabled = false;
+    if (error) {
+        showToast(`Could not save company defaults: ${error.message}`, 'error');
+        return;
+    }
+    state.globalSettings = await loadOrgGlobalSettings(supabase, { force: true });
+    applyFiberToolkitNavigation(document, state.globalSettings);
+    renderGlobalSettings();
+    showToast('Company and AI defaults saved.', 'success');
 }
 
 
@@ -793,6 +940,13 @@ function setupPageEventListeners() {
     });
     document.getElementById('email-calendar-enabled-toggle')?.addEventListener('change', handleIntegrationsToggle);
     document.getElementById('pathfinder-enabled-toggle')?.addEventListener('change', handlePathfinderToggle);
+    document.getElementById('org-global-settings-save')?.addEventListener('click', (event) => {
+        event.preventDefault();
+        saveGlobalSettings().catch((error) => {
+            console.error(error);
+            showToast('Could not save company defaults.', 'error');
+        });
+    });
 }
 
 async function initializePage() {

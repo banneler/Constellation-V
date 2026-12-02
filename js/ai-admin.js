@@ -5,6 +5,7 @@ import {
     injectGlobalNavigation, hideGlobalLoader, showToast
 } from './shared_constants.js';
 import { AI_FUNCTION_IDS } from './ai-memory.js';
+import { loadOrgGlobalSettings, signaturePlaceholder } from './org-global-settings.js';
 import {
     clearIntegrationStateCache,
     disconnectIntegration,
@@ -219,6 +220,12 @@ document.addEventListener("DOMContentLoaded", async () => {
             return;
         }
         emailSignatureInput.value = data?.email_signature || '';
+        try {
+            const settings = await loadOrgGlobalSettings(supabase);
+            emailSignatureInput.placeholder = signaturePlaceholder(settings);
+        } catch (settingsError) {
+            console.warn('Signature placeholder settings unavailable:', settingsError);
+        }
     }
 
     async function saveEmailSignature() {

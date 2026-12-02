@@ -14,13 +14,13 @@ import {
 } from './account-plan-entry-point-layout.js';
 import {
     buildDossierTemplate,
-    buildGpcCoverPage,
+    buildBrandCoverPage,
     buildDossierContentPage,
     buildDossierSectionTitleHtml,
     DOSSIER_PAGE_BUCKETS,
     ensureExportTemplateStyles,
     orderDossierSectionBlocks,
-} from './account-plan-export-templates.js?v=2026-06-02-9';
+} from './account-plan-export-templates.js?v=2026-12-02-org-settings';
 
 const LETTER_WIDTH_PT = 612;
 const LETTER_HEIGHT_PT = 792;
@@ -133,7 +133,7 @@ async function buildDossierPdfBytes(plan, account, exportRoot) {
     const totalPages = 1 + pageBlockGroups.length;
     const pageCanvases = [];
 
-    const cover = buildGpcCoverPage(meta);
+    const cover = buildBrandCoverPage(meta);
     exportRoot.appendChild(cover);
     await waitForDomSettle();
     await waitForImages(cover);

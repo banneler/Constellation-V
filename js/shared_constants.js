@@ -5,6 +5,7 @@ import { initHUD, refreshHUDNodes, removeDealInsightsWireframe, addDealInsightsW
 import { SUPABASE_URL, SUPABASE_ANON_KEY, APPROVED_SIGNUP_DOMAINS } from './env.config.js';
 import { handleIntegrationsQueryToast } from './integrations.js';
 import { applyPathfinderNavigation, isPathfinderEnabled } from './pathfinder-feature.mjs';
+import { applyFiberToolkitNavigation, getCachedOrgGlobalSettings, loadOrgGlobalSettings, salesforceTaskUrl } from './org-global-settings.js';
 
 export { refreshHUDNodes, removeDealInsightsWireframe, addDealInsightsWireframe, reloadHUDWireframes };
 export { SUPABASE_URL, SUPABASE_ANON_KEY, APPROVED_SIGNUP_DOMAINS };
@@ -204,6 +205,8 @@ export async function initializeAppState(supabase) {
 
     appState.currentUser = user;
     appState.effectiveUserId = user.id;
+    const globalSettings = await loadOrgGlobalSettings(supabase);
+    applyFiberToolkitNavigation(document, globalSettings);
 
     // Fetch the current user's profile to check if they are a manager
     const { data: currentUserProfile, error: profileError } = await supabase
@@ -440,24 +443,11 @@ export function addDays(date, days) {
  */
 export function logToSalesforce(activity) {
     if (!activity) return;
-    // TODO: should eventually come from user settings
-    const sfBaseUrl = "https://gpcom.lightning.force.com";
-    const subjectRaw = activity.subject || activity.description || activity.type || "Activity";
-    const typeLower = (activity.type || "").toLowerCase();
-    const subjectPrefix = typeLower.includes("email") ? "Email: " : "Call: ";
-    const subject = subjectPrefix + subjectRaw;
-    const description = activity.notes || activity.body || activity.description || "";
-    const status = "Completed";
-    const dateVal = activity.created_at || activity.date;
-    const d = dateVal ? new Date(dateVal) : new Date();
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, "0");
-    const day = String(d.getDate()).padStart(2, "0");
-    const activityDate = `${year}-${month}-${day}`;
-    let inner = "Subject=" + encodeURIComponent(subject) + ",Description=" + encodeURIComponent(description) + ",Status=" + encodeURIComponent(status) + ",ActivityDate=" + encodeURIComponent(activityDate);
-    const locator = (activity.sf_account_locator || "").trim();
-    if (locator) inner += ",WhatId=" + encodeURIComponent(locator);
-    const finalUrl = sfBaseUrl + "/lightning/o/Task/new?defaultFieldValues=" + encodeURIComponent(inner);
+    const finalUrl = salesforceTaskUrl(getCachedOrgGlobalSettings(), activity);
+    if (!finalUrl) {
+        showToast('Salesforce is not configured. An admin can set the instance URL under Admin → System Settings.', 'error');
+        return;
+    }
     window.open(finalUrl, "_blank");
 }
 
@@ -1091,8 +1081,8 @@ const GLOBAL_NAV_TEMPLATE = `
     <a href="insights.html" class="nav-button hidden" data-manager-only-nav="true" aria-hidden="true"><i class="fa-solid fa-chart-line nav-icon"></i><span class="nav-label-text">Insights</span></a>
     <a href="saos-dashboard.html" class="nav-button"><i class="fa-solid fa-sitemap nav-icon"></i><span class="nav-label-text">SAOS</span></a>
     <a href="admin.html" class="nav-button hidden" data-manager-only-nav="true" aria-hidden="true"><i class="fa-solid fa-shield-halved nav-icon"></i><span class="nav-label-text">Admin</span></a>
-    <a href="proposals.html" class="nav-button"><i class="fa-solid fa-file-lines nav-icon"></i><span class="nav-label-text">Proposals</span></a>
-    <a href="irr.html" class="nav-button"><i class="fa-solid fa-calculator nav-icon"></i><span class="nav-label-text">IRR</span></a>
+    <a href="proposals.html" class="nav-button" data-fiber-toolkit-nav="true"><i class="fa-solid fa-file-lines nav-icon"></i><span class="nav-label-text">Proposals</span></a>
+    <a href="irr.html" class="nav-button" data-fiber-toolkit-nav="true"><i class="fa-solid fa-calculator nav-icon"></i><span class="nav-label-text">IRR</span></a>
     <a href="campaigns.html" class="nav-button"><i class="fa-solid fa-bullhorn nav-icon"></i><span class="nav-label-text">Campaigns</span></a>
     <a href="sequences.html" class="nav-button"><i class="fa-solid fa-arrows-rotate nav-icon"></i><span class="nav-label-text">Sequences</span></a>
     <a href="social_hub.html" class="nav-button"><i class="fa-solid fa-share-nodes nav-icon"></i><span class="nav-label-text">Social Hub</span> <i class="fa-solid fa-bell nav-notification-dot hidden" id="social_hub-notification"></i></a>
@@ -1484,6 +1474,8 @@ export async function checkAndSetNotifications(supabase) {
     }
     const pathfinderEnabled = isPathfinderEnabled(orgSettings);
     applyPathfinderNavigation(document, pathfinderEnabled);
+    const globalSettings = await loadOrgGlobalSettings(supabase);
+    applyFiberToolkitNavigation(document, globalSettings);
 
     const pagesToCheck = [
         { name: 'social_hub', table: 'social_hub_posts' },

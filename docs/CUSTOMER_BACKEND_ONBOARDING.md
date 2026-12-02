@@ -71,6 +71,12 @@ select count(*) from pg_tables where schemaname = 'public';
 select count(*) from pg_policies where schemaname = 'public';
 ```
 
+### 1.2b Company identity and AI defaults
+
+Apply `supabase/migrations/20261202180000_org_global_settings.sql` if it is not already in the schema dump. The empty row is intentional: AI prompts, exports, and links stay neutral, and fiber proposals / IRR stay off until an admin enables them.
+
+Set the customer's company name, Salesforce URL, and AI defaults in **Admin → System Settings → Company & AI Defaults**. Do not run `supabase/optional/seed_org_global_settings_existing_gpc.sql` on a new customer. That file is only for the existing GPC deployment. Details: `docs/ORG_GLOBAL_SETTINGS.md`.
+
 ### 1.3 Signup domain allow-list + Auth hook
 
 Apply stock migration (if not already in the dump):

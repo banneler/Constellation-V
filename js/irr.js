@@ -28,12 +28,30 @@ import {
     showGlobalLoader,
     hideGlobalLoader
 } from './shared_constants.js';
+import { loadOrgGlobalSettings } from './org-global-settings.js';
+import { shouldShowFiberToolkit } from './org-global-settings-core.mjs';
 
 // Wait for the DOM to be fully loaded before initializing
 document.addEventListener('DOMContentLoaded', async () => {
 
     // --- 1. Initialize Supabase and State ---
     const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const fiberSettings = await loadOrgGlobalSettings(supabase);
+    if (!shouldShowFiberToolkit(fiberSettings)) {
+        injectGlobalNavigation();
+        const main = document.querySelector('main');
+        if (main) {
+            main.innerHTML = `
+                <div class="section-card">
+                    <div class="section-card-header"><h2 class="page-title">IRR</h2></div>
+                    <div class="px-5 pb-5">
+                        <p class="placeholder-text">Fiber proposals and IRR are turned off for this CRM. An administrator can enable them under Admin → System Settings.</p>
+                    </div>
+                </div>`;
+        }
+        hideGlobalLoader();
+        return;
+    }
     const IRR_TABLE = 'irr_projects';
     
     let state = {

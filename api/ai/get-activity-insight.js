@@ -1,5 +1,6 @@
 const { callScopedJson, required } = require("../_lib/ai-route-helpers");
 const { handleOptions, readJsonBody, sendError, sendJson } = require("../_lib/http");
+const { resolveRouteSystemPrompt } = require("../_lib/org-global-settings");
 const { getUserFromRequest } = require("../_lib/supabase");
 
 const FUNCTION_ID = "contacts-activity-insight";
@@ -13,17 +14,6 @@ const RESPONSE_SCHEMA = {
   required: ["insight", "next_steps"],
 };
 
-const SYSTEM_PROMPT = `You are a relationship intelligence analyst for Rightfiber.
-
-Analyze the contact's activity history and relationship context to identify what is really happening in the relationship, where momentum exists, and what the seller should do next. This is not a recap. It should help the seller decide how to advance the relationship.
-
-Rules:
-- Infer relationship trajectory from activity patterns: momentum, silence, objections, follow-through, product interest, or executive access.
-- Use logged emails, meetings, calls, sequence touches, notes, deals, and account context when available.
-- Distinguish concrete evidence from cautious inference.
-- Do not invent facts or pretend sparse data is strong signal.
-- Make next steps specific, practical, and connected to the observed activity.
-- Return only JSON with "insight" as one concise strategic paragraph and "next_steps" as a concise bulleted string.`;
 
 module.exports = async function handler(req, res) {
   if (handleOptions(req, res)) return;
@@ -42,10 +32,11 @@ module.exports = async function handler(req, res) {
       context ? `Relationship context:\n${JSON.stringify(context, null, 2)}` : "",
     ].filter(Boolean).join("\n\n");
 
+    const { systemPrompt } = await resolveRouteSystemPrompt(FUNCTION_ID);
     const { data, model } = await callScopedJson({
       userId: user.id,
       functionId: FUNCTION_ID,
-      systemPrompt: SYSTEM_PROMPT,
+      systemPrompt,
       userMessage,
       responseSchema: RESPONSE_SCHEMA,
       temperature: 0.35,

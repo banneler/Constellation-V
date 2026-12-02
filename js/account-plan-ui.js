@@ -50,6 +50,8 @@ import {
 } from './account-plan-export.js';
 import { fetchPresentationHighlight } from './account-plan-presentation-ai.js';
 import { generateExecPresentationPptx } from './account-plan-presentation-pptx.js';
+import { applyActiveExportBrand } from './account-plan-export-brand.js';
+import { loadOrgGlobalSettings } from './org-global-settings.js';
 import { showModal } from './shared_constants.js';
 
 const STORAGE_KEY = 'accounts_view_mode';
@@ -4366,6 +4368,13 @@ async function handleExportPdf(type) {
     }
 
     showPlanExportGeneratingOverlay(type);
+    try {
+        const settings = _supabase ? await loadOrgGlobalSettings(_supabase) : null;
+        applyActiveExportBrand(settings);
+    } catch (brandError) {
+        console.warn('[account-plan-ui] export brand fallback:', brandError);
+        applyActiveExportBrand(null);
+    }
 
     const dossierBtn = document.getElementById('plan-export-dossier-btn');
     const execBtn = document.getElementById('plan-export-exec-btn');

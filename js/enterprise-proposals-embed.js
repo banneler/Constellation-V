@@ -2,12 +2,78 @@
         const renderZones = document.getElementById('render-zones');
         const ASSETS_FOLDER = 'Proposal_Assets';
         const REMOTE_ASSET_BASE = 'https://enterprise-proposals.vercel.app';
-        const BRAND_CONFIG = {
+        const FIBER_STOCK_LIBRARY = {
             titleStem: 'Rightfiber_Title_Page',
             interiorStem: 'Rightfiber_Blank_Letterhead',
-            logoFile: 'Rightfiber-Logo-White.png',
-            name: 'Rightfiber'
+            titleFile: 'Rightfiber_Title_Page.svg'
         };
+        let BRAND_CONFIG = {
+            titleStem: FIBER_STOCK_LIBRARY.titleStem,
+            interiorStem: FIBER_STOCK_LIBRARY.interiorStem,
+            logoFile: '',
+            name: 'Proposal',
+            proofingEmail: ''
+        };
+
+        function applyProposalOrgSettings(settings) {
+            var resolved = window.resolveProposalBrand ? window.resolveProposalBrand(settings) : null;
+            if (!resolved) return;
+            BRAND_CONFIG.name = resolved.name || 'Proposal';
+            BRAND_CONFIG.proofingEmail = resolved.proofingEmail || '';
+            if (resolved.titleStem) BRAND_CONFIG.titleStem = resolved.titleStem;
+            if (resolved.interiorStem) BRAND_CONFIG.interiorStem = resolved.interiorStem;
+            BRAND_CONFIG.logoFile = resolved.logoFile || '';
+            var logoSrc = BRAND_CONFIG.logoFile
+                ? (BRAND_CONFIG.logoFile.indexOf('/') >= 0 ? BRAND_CONFIG.logoFile : ('Proposal_Assets/' + BRAND_CONFIG.logoFile))
+                : '';
+            document.querySelectorAll('[data-proposal-logo]').forEach(function(img) {
+                if (!logoSrc) {
+                    img.hidden = true;
+                    img.removeAttribute('src');
+                    return;
+                }
+                img.hidden = false;
+                img.src = logoSrc;
+                img.alt = BRAND_CONFIG.name || '';
+            });
+            var why = document.querySelector('[data-proposal-why-label]');
+            var about = document.querySelector('[data-proposal-about-label]');
+            if (why) {
+                why.textContent = resolved.whyLabel || 'Why us';
+                var whyItem = why.closest('[data-toc-label]');
+                if (whyItem) whyItem.setAttribute('data-toc-label', why.textContent);
+            }
+            if (about) {
+                about.textContent = resolved.aboutLabel || 'About us';
+                var aboutItem = about.closest('[data-toc-label]');
+                if (aboutItem) aboutItem.setAttribute('data-toc-label', about.textContent);
+            }
+            var heading = document.getElementById('proposals-brand-heading');
+            if (heading) heading.textContent = (BRAND_CONFIG.name || 'Proposal') + ' Proposals';
+            document.querySelectorAll('[data-salesforce-report-link]').forEach(function(link) {
+                if (!resolved.quoteReportUrl) {
+                    link.hidden = true;
+                    link.removeAttribute('href');
+                    return;
+                }
+                link.hidden = false;
+                link.href = resolved.quoteReportUrl;
+            });
+        }
+
+        async function bootProposalBrand() {
+            var settings = null;
+            try {
+                settings = window.constellationOrgSettingsReady
+                    ? await window.constellationOrgSettingsReady
+                    : null;
+            } catch (error) {
+                console.warn('Proposal brand settings unavailable:', error);
+            }
+            applyProposalOrgSettings(settings);
+            syncBrandModuleVisibility();
+            await refreshBrandBackgrounds();
+        }
         const HIDDEN_STOCK_SLIDES = new Set(['08_SPIN.pdf', '10_Leadership.pdf', '11_Escalation.pdf']);
         let ASSETS_BASE = REMOTE_ASSET_BASE.replace(/\/$/, '') + '/' + ASSETS_FOLDER + '/';
         const resolvedAssets = new Map();
@@ -212,8 +278,7 @@
             return snapdom(element, getSnapdomCaptureOptions(extra));
         }
 
-        syncBrandModuleVisibility();
-        refreshBrandBackgrounds();
+        window.proposalBrandReady = bootProposalBrand();
 
         function showToast(message, type) {
             var icons = {
@@ -1989,7 +2054,7 @@
             const blob = new Blob([JSON.stringify(projectData, null, 2)], { type: 'application/json' });
             const a = document.createElement('a');
             a.href = URL.createObjectURL(blob);
-            a.download = (projectData.globalBiz || 'Rightfiber_Proposal').replace(/\s+/g, '_') + '.spec';
+            a.download = (projectData.globalBiz || (BRAND_CONFIG.name || 'Proposal')).replace(/\s+/g, '_') + '.spec';
             a.click();
             URL.revokeObjectURL(a.href);
         }
@@ -2443,12 +2508,13 @@
             var blob = new Blob([JSON.stringify(projectData, null, 2)], { type: 'application/json' });
             var a = document.createElement('a');
             a.href = URL.createObjectURL(blob);
-            a.download = (projectData.globalBiz || 'Rightfiber_Proposal').replace(/\s+/g, '_') + '.spec';
+            a.download = (projectData.globalBiz || (BRAND_CONFIG.name || 'Proposal')).replace(/\s+/g, '_') + '.spec';
             a.click();
             URL.revokeObjectURL(a.href);
             var subject = 'Proposal Proofing Request - ' + (projectData.globalBiz || 'Account');
             var body = 'Hi Marketing,\n\nPlease review the attached proposal spec and provide feedback when convenient.\n\nProposal engine: https://enterprise-proposals.vercel.app\n\nThanks.';
-            var mailto = 'mailto:stinkham@gpcom.com?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+            var proofTo = BRAND_CONFIG.proofingEmail ? encodeURIComponent(BRAND_CONFIG.proofingEmail) : '';
+            var mailto = 'mailto:' + proofTo + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
             window.location.href = mailto;
             var reminder = document.getElementById('send-for-proofing-reminder');
             if (reminder) { reminder.classList.remove('hidden'); setTimeout(function() { reminder.classList.add('hidden'); }, 6000); }
@@ -2499,9 +2565,9 @@
 
         function promptPdfFileName(defaultBase) {
             var suggestion = (defaultBase || '').trim();
-            if (!suggestion) suggestion = 'Rightfiber_Proposal';
+            if (!suggestion) suggestion = (BRAND_CONFIG.name || 'Proposal') + '_Proposal';
             suggestion = suggestion.replace(/\s+/g, '_').replace(/[<>:"/\\|?*]+/g, '');
-            if (!suggestion) suggestion = 'Rightfiber_Proposal';
+            if (!suggestion) suggestion = 'Proposal';
             var raw = window.prompt('Enter a file name for your PDF (without extension). This is required before downloading:', suggestion);
             if (raw === null) return null;
             var cleaned = String(raw).trim();
@@ -2618,6 +2684,7 @@
     document.body.style.overflow = 'hidden';
 
     try {
+    if (window.proposalBrandReady) await window.proposalBrandReady;
     await refreshBrandBackgrounds();
     const { PDFDocument, rgb, StandardFonts } = PDFLib;
     const finalDoc = await PDFDocument.create();
@@ -2766,7 +2833,7 @@
 
 
     async function buildTitlePageFromPdf() {
-        const titleBytes = await fetchAssetBytes('Rightfiber_Title_Page.svg');
+        const titleBytes = await fetchAssetBytes((BRAND_CONFIG.titleStem || FIBER_STOCK_LIBRARY.titleStem) + '.svg');
         const srcPdf = await PDFDocument.load(titleBytes);
         const [copiedPage] = await finalDoc.copyPages(srcPdf, [0]);
         finalDoc.addPage(copiedPage);
@@ -2852,7 +2919,7 @@
     }
 
     for (const slideFile of payload.slides) {
-        if (slideFile === 'Rightfiber_Title_Page.svg') {
+        if (slideFile === FIBER_STOCK_LIBRARY.titleFile || slideFile === ((BRAND_CONFIG.titleStem || '') + '.svg')) {
             if (brandTitleBackground.mode === 'svg' || brandTitleBackground.mode === 'png') {
                 const canvas = await buildTitlePageHybrid();
                 await addPageFromCanvas(canvas);
@@ -2871,7 +2938,7 @@
             continue;
         }
         if (slideFile === 'TOC') {
-            const tocEntries = payload.slides.filter(f => f !== 'TOC' && f !== 'Rightfiber_Title_Page.svg').map((filename, idx) => {
+            const tocEntries = payload.slides.filter(f => f !== 'TOC' && f !== FIBER_STOCK_LIBRARY.titleFile && f !== ((BRAND_CONFIG.titleStem || '') + '.svg')).map((filename, idx) => {
                 let label;
                 if (filename.startsWith('CUSTOM_TEXT:')) {
                     const i = filename.split(':')[1];
@@ -3282,7 +3349,7 @@ if (slideFile === '09_Project.pdf') {
         if (downloadBtn) {
             downloadBtn.classList.remove('hidden');
             downloadBtn.onclick = () => {
-                const defaultPdf = `${(payload.globals.biz || 'Rightfiber').replace(/\s+/g, '_')}_Proposal`;
+                const defaultPdf = `${(payload.globals.biz || BRAND_CONFIG.name || 'Proposal').replace(/\s+/g, '_')}_Proposal`;
                 const pdfFileName = promptPdfFileName(defaultPdf);
                 if (!pdfFileName) return;
                 const a = document.createElement('a');

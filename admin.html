@@ -199,6 +199,67 @@
                     </div>
                 </div>
                 </div>
+                <div class="section-card" id="org-global-settings-card">
+                    <div class="section-card-header">
+                        <h2 class="page-title">Company &amp; AI Defaults</h2>
+                    </div>
+                    <div class="px-5 pb-5">
+                        <p class="placeholder-text placeholder-text-block">These are the CRM-wide defaults. Each person's AI guidance in User Settings still layers on top and is not changed here. Leave a prompt blank to use the neutral built-in wording.</p>
+                        <p class="placeholder-text" id="org-global-settings-status"></p>
+                        <div class="org-global-settings-grid">
+                            <label>Company name<input id="org-company-name" type="text" autocomplete="organization"></label>
+                            <label>Short name<input id="org-company-short-name" type="text"></label>
+                            <label>Salesforce instance URL<input id="org-salesforce-base-url" type="url" placeholder="https://example.lightning.force.com"></label>
+                            <label>Salesforce quote report URL<input id="org-salesforce-report-url" type="url" placeholder="https://example.lightning.force.com/lightning/r/Report/..."></label>
+                            <label>SharePoint graphics library<input id="org-sharepoint-url" type="url" placeholder="https://contoso.sharepoint.com/..."></label>
+                            <label>Proposal proofing email<input id="org-proofing-email" type="email" placeholder="marketing@example.com"></label>
+                            <label class="org-global-settings-wide">Signature placeholder<textarea id="org-signature-placeholder" rows="4"></textarea></label>
+                        </div>
+                        <label class="integrations-toggle-row" for="fiber-proposals-enabled-toggle">
+                            <span class="integrations-toggle-copy">
+                                <strong>Enable fiber proposals &amp; IRR</strong>
+                                <span class="integrations-toggle-hint" id="fiber-proposals-enabled-hint">Off — Proposals and IRR stay hidden.</span>
+                            </span>
+                            <input type="checkbox" id="fiber-proposals-enabled-toggle" class="integrations-toggle-input">
+                        </label>
+                        <details class="org-global-details">
+                            <summary>Export brand</summary>
+                            <div class="org-global-settings-grid">
+                                <label>Navy<input id="org-brand-navy-dark" type="text" placeholder="#0F172A"></label>
+                                <label>Navy deep<input id="org-brand-navy-deep" type="text" placeholder="#1E293B"></label>
+                                <label>Accent<input id="org-brand-teal" type="text" placeholder="#0F766E"></label>
+                                <label>Accent alt<input id="org-brand-lime" type="text" placeholder="#65A30D"></label>
+                                <label>Gray<input id="org-brand-gray" type="text" placeholder="#D1D5DB"></label>
+                                <label>Text<input id="org-brand-text" type="text" placeholder="#0F172A"></label>
+                                <label>Heading font<input id="org-brand-font-heading" type="text"></label>
+                                <label>Body font<input id="org-brand-font-body" type="text"></label>
+                                <label>White logo path<input id="org-brand-logo-white" type="text" placeholder="assets/logo-white.png"></label>
+                                <label>Navy logo path<input id="org-brand-logo-navy" type="text" placeholder="assets/logo-navy.png"></label>
+                                <label>Logo width<input id="org-brand-logo-width" type="number" min="1"></label>
+                                <label>Logo height<input id="org-brand-logo-height" type="number" min="1"></label>
+                            </div>
+                        </details>
+                        <details class="org-global-details">
+                            <summary>Fiber proposal identity</summary>
+                            <p class="placeholder-text">Used only while fiber proposals are enabled. Stock slide files stay in place unless you set different stems.</p>
+                            <div class="org-global-settings-grid">
+                                <label>Proposal name<input id="org-proposal-name" type="text"></label>
+                                <label>Logo file<input id="org-proposal-logo" type="text" placeholder="logo-white.png"></label>
+                                <label>Title stem<input id="org-proposal-title-stem" type="text"></label>
+                                <label>Letterhead stem<input id="org-proposal-interior-stem" type="text"></label>
+                                <label>Why label<input id="org-proposal-why-label" type="text"></label>
+                                <label>About label<input id="org-proposal-about-label" type="text"></label>
+                            </div>
+                        </details>
+                        <details class="org-global-details">
+                            <summary>AI default prompts</summary>
+                            <div id="org-ai-prompts"></div>
+                        </details>
+                        <div class="settings-add-form">
+                            <button type="button" id="org-global-settings-save" class="btn-primary">Save company &amp; AI defaults</button>
+                        </div>
+                    </div>
+                </div>
             </div>
         </main>
     </div>
@@ -219,6 +280,15 @@
     })();
     </script>
 
+    <style>
+        .org-global-settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 16px; margin: 12px 0 16px; }
+        .org-global-settings-grid label { display: flex; flex-direction: column; gap: 6px; font-size: 0.85rem; }
+        .org-global-settings-grid input, .org-global-settings-grid textarea, .org-ai-prompt textarea { width: 100%; }
+        .org-global-settings-wide { grid-column: 1 / -1; }
+        .org-global-details { margin: 12px 0; }
+        .org-ai-prompt { margin: 0 0 14px; }
+        .org-ai-prompt span { display: block; font-weight: 600; margin-bottom: 6px; }
+    </style>
     <script type="module" src="js/admin.js"></script>
 </body>
 </html>

@@ -5,6 +5,7 @@ import { fetchPlanForAccount } from './account-plan-data.js';
 import { initStrategicMode, setAccountViewMode, updateStrategicModeControls, cancelPlanAutosave, flushPlanAutosave, promoteActivityToInteractionLog } from './account-plan-ui.js';
 import { resolveAccessibleAccountId } from './saos-access.mjs';
 import { getAccountMutationErrorMessage } from './account-mutation.mjs';
+import { getCachedOrgGlobalSettings, salesforceAccountUrl } from './org-global-settings.js';
 
 document.addEventListener("DOMContentLoaded", async () => {
     injectGlobalNavigation();
@@ -2384,8 +2385,17 @@ document.addEventListener("DOMContentLoaded", async () => {
         }, 250); // This timeout helps the iframe's content render
     }
 
-    const SALESFORCE_ACCOUNT_BASE = "https://gpcom.lightning.force.com/lightning/r/Account";
     const ZOOMINFO_COMPANY_BASE = "https://app.zoominfo.com/#/apps/profile/company";
+
+    function openSalesforceAccount(locator) {
+        const url = salesforceAccountUrl(getCachedOrgGlobalSettings(), locator);
+        if (!url) {
+            showToast('Salesforce is not configured. An admin can set the instance URL under Admin → System Settings.', 'error');
+            return false;
+        }
+        window.open(url, "_blank");
+        return true;
+    }
 
     function handleOpenZoomInfo() {
         if (!state.selectedAccountId) {
@@ -2437,7 +2447,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (!account) return;
         const locator = (account.sf_account_locator || "").trim();
         if (locator) {
-            window.open(`${SALESFORCE_ACCOUNT_BASE}/${encodeURIComponent(locator)}/view`, "_blank");
+            openSalesforceAccount(locator);
             return;
         }
         showModal(
@@ -2450,7 +2460,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                     showModal("Error", "Please enter a Salesforce Account ID.", null, false, `<button id="modal-ok-btn" class="btn-primary">OK</button>`);
                     return;
                 }
-                window.open(`${SALESFORCE_ACCOUNT_BASE}/${encodeURIComponent(value)}/view`, "_blank");
+                if (!openSalesforceAccount(value)) return;
                 const { error } = await supabase.from("accounts").update({ sf_account_locator: value }).eq("id", account.id);
                 if (!error) {
                     state.selectedAccountDetails.account = { ...account, sf_account_locator: value };

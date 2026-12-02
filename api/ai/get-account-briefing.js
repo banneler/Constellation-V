@@ -1,28 +1,10 @@
 const { callScopedJson, required } = require("../_lib/ai-route-helpers");
 const { handleOptions, readJsonBody, sendError, sendJson } = require("../_lib/http");
+const { resolveRouteSystemPrompt } = require("../_lib/org-global-settings");
 const { getUserFromRequest } = require("../_lib/supabase");
 
 const FUNCTION_ID = "account-briefing";
 
-const SYSTEM_PROMPT = `You are a strategic enterprise account advisor for Rightfiber.
-
-Create an executive account briefing for a seller preparing for account planning, executive outreach, or a strategic customer conversation. Use CRM facts and the Strategic Account OS plan first. Use current public search only to enrich or validate material external signals.
-
-Prioritize:
-1. Strategic Account OS plan context when present: pursuit thesis, executive narrative, influence map, competitive landscape, white space, critical unknowns, and 30/60/90 plan.
-2. Active pipeline, revenue impact, product fit, and timing.
-3. Executive stakeholders, champions, blockers, access paths, and relationship gaps.
-4. Recent account momentum from CRM activity and strategic signals.
-5. External news only when it changes the recommended strategic action.
-
-Rules:
-- Do not list tasks or turn the briefing into a task summary.
-- Do not invent CRM history, stakeholder titles, projects, deal details, or product fit.
-- Treat labels like "AI-Generated Email" as metadata only; infer the real business topic from subject and description.
-- Separate known CRM facts from external intelligence.
-- If data is sparse, name the missing strategic unknown and recommend a discovery move.
-- Avoid generic sales advice. Make the recommendation executive-level, specific, timely, and actionable.
-- Return only a JSON object with the fields requested by the user message.`;
 
 module.exports = async function handler(req, res) {
   if (handleOptions(req, res)) return;
@@ -53,10 +35,11 @@ module.exports = async function handler(req, res) {
       "- Return only JSON. Include fields expected by the existing account briefing UI: summary, pipeline, activity_highlights, news, new_contacts, icebreakers, key_players, recommendation.",
     ].join("\n");
 
+    const { systemPrompt } = await resolveRouteSystemPrompt(FUNCTION_ID);
     const { data, model } = await callScopedJson({
       userId: user.id,
       functionId: FUNCTION_ID,
-      systemPrompt: SYSTEM_PROMPT,
+      systemPrompt,
       userMessage,
       tools: [{ google_search: {} }],
       temperature: 0.45,
